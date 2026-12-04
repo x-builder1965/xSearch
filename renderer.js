@@ -5,9 +5,10 @@
 // version   = 'Ver1.62.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
-const GEMINI_API_KEY = '';
+let GEMINI_API_KEY = '';
+const GEMINI_API_KEY_STORAGE_KEY = 'geminiApiKey';
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const BASE_PROMPT = `ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）のタイトルをリストとして返してください。返答はJSON形式の配列で、各要素はビデオ（アニメ、映画）のタイトル（文字列）である必要があります。例: ["タイトル1", "タイトル2"]。検索語に関連するタイトルが見つからない場合は、空の配列を返してください。`;
+const BASE_PROMPT = `ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）を５０タイトルのリストとして返してください。返答はJSON形式の配列で、各要素はビデオ（アニメ、映画）のタイトル（文字列）である必要があります。例: ["タイトル1", "タイトル2"]。検索語に関連するタイトルが見つからない場合は、空の配列を返してください。`;
 
 // 項目指定記号と内部プロパティのマッピング定義
 const fieldMappings = {
@@ -113,6 +114,22 @@ let filterTimer = null;         // タイマーIDを保持する変数
 let filterRequestId = 0;
 const geminiAnimeTitleCache = new Map();
 
+function setGeminiApiKey(apiKey) {
+    if (typeof apiKey !== 'string') {
+        throw new TypeError('Gemini APIキーは文字列で指定してください。');
+    }
+
+    const trimmedApiKey = apiKey.trim();
+    if (trimmedApiKey) {
+        localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, trimmedApiKey);
+    } else {
+        localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+    }
+    GEMINI_API_KEY = trimmedApiKey;
+    showToast(trimmedApiKey ? 'Gemini APIキーを保存しました。' : 'Gemini APIキーを削除しました。');
+}
+window.setGeminiApiKey = setGeminiApiKey;
+
 document.addEventListener('DOMContentLoaded', async () => {
     // 🔲初期処理🔲
     // chart.jsロード
@@ -181,6 +198,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerChangelogCloseBtnClick();
     // ダッシュボード切替のクリックイベントのリスナー登録
     registerViewToggleEvents();
+
+    if (!GEMINI_API_KEY) {
+        showToast("Gemini APIキーがlocalStorageにありません。", 'warning', 10000);
+    }
 });
 
 // 🔲初期処理🔲
@@ -292,6 +313,7 @@ async function setupHTMLLoad() {
 
 // ローカルストレージから状態を復元
 function loadFromLocalStorage() {
+    GEMINI_API_KEY = localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() || '';
     const saved = localStorage.getItem('playlist_app_state');
     if (saved) {
         try {
@@ -2071,8 +2093,8 @@ async function filterItemsWithAI(items, query) {
     const aiMatchSets = new Map(aiPrompts.map((prompt, index) => {
         const searchTitles = titleLists[index].map(normalizeTitle).filter(Boolean);
         const matches = new Set(items.filter(item => {
-            const seriesName = normalizeTitle(item.seriesName);
-            return searchTitles.some(title => fuzzyTitleIncludes(seriesName, title));
+            const itemTitles = [item.seriesName, item.titleName].map(normalizeTitle).filter(Boolean);
+            return searchTitles.some(title => itemTitles.some(itemTitle => fuzzyTitleIncludes(itemTitle, title)));
         }));
         return [prompt, matches];
     }));
@@ -2147,10 +2169,14 @@ async function getGeminiAnimeTitles(prompt) {
             } catch {
                 throw new Error('Gemini APIの応答をタイトル一覧として読み取れませんでした。');
             }
-            if (!Array.isArray(titles) || !titles.every(title => typeof title === 'string')) {
+            if (!Array.isArray(titles)) {
                 throw new Error('Gemini APIの応答形式が正しくありません。');
             }
-            return titles.map(title => title.trim()).filter(Boolean);
+            const flatTitles = titles.flat(Infinity);
+            if (!flatTitles.every(title => typeof title === 'string')) {
+                throw new Error('Gemini APIの応答形式が正しくありません。');
+            }
+            return flatTitles.map(title => title.trim()).filter(Boolean);
         })();
         geminiAnimeTitleCache.set(prompt, request);
     }
