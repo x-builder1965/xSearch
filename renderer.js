@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.62.1';
+// version   = 'Ver1.63.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -1466,7 +1466,7 @@ function registerFilterInputInput() {
             clearTimeout(filterTimer);
         }
         filterTimer = setTimeout(() => {
-            applyFilter();
+            applyFilter(true);
         }, 3000); // 3秒（3000ミリ秒）
     });
 }
@@ -1482,7 +1482,7 @@ function registerFilterInputKeydown() {
                 clearTimeout(filterTimer);
                 filterTimer = null;
             }
-            applyFilter();
+            applyFilter(true);
             return;
         }
 
@@ -1568,10 +1568,11 @@ function registerFilterClearBtnClick() {
     const filterInput = document.getElementById('filter-input');
     clearBtn.addEventListener('click', () => {
         filterInput.value = '';
-        applyFilter();
+        applyFilter(true);
     });
 }
 
+// ✨（AI検索ボタン）クリックイベントのリスナー登録
 function registerFilterAiBtnClick() {
     const aiBtn = document.getElementById('filter-ai-btn');
     const filterInput = document.getElementById('filter-input');
@@ -2348,7 +2349,7 @@ function splitByOr(query) {
 }
 
 // リアルタイムフィルタリングと件数表示の更新
-async function applyFilter() {
+async function applyFilter(isMessage = false) {
     hideToast(); // 既存のトーストを消す
     const requestId = ++filterRequestId;
     const inputElem = document.getElementById('filter-input');
@@ -2360,7 +2361,7 @@ async function applyFilter() {
         return;
     }
 
-    if (query !== '') {
+    if (query !== '' && isMessage) {
         showToast('フィルタを実行中...');
     }
 
@@ -2410,15 +2411,17 @@ async function applyFilter() {
         updateDashboardFilterCondition();
     }
 
-    hideToast(); // 表示中の全トーストを消す
-    // フィルタリング完了のトースト表示
-    if (query === '') {
-        showToast('フィルタを解除しました。');
-    } else {
-        if (filteredCount === 0) {
-            showToast('フィルタ条件に一致する項目はありません。', 'warning');
+    if (isMessage) {
+        hideToast(); // 表示中の全トーストを消す
+        // フィルタリング完了のトースト表示
+        if (query === '') {
+            showToast('フィルタを解除しました。');
         } else {
-            showToast('フィルタが完了しました。');
+            if (filteredCount === 0) {
+                showToast('フィルタ条件に一致する項目はありません。', 'warning');
+            } else {
+                showToast('フィルタが完了しました。');
+            }
         }
     }
 }
