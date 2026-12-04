@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver1.61.1';
+ * version   = 'Ver1.62.1';
  * --------------------------------------------------------------------- */
 /* 🔲カラー設定🔲 */
 /* ダークモード（デフォルト） */
@@ -371,7 +371,8 @@ button.secondary {
 .filter-input:focus {
     border-color: var(--accent-color);
 }
-.filter-clear-btn {
+.filter-clear-btn,
+.filter-ai-btn {
     background-color: var(--bg-color);
     color: var(--text-color);
     border: 1px solid var(--border-color);
@@ -381,7 +382,8 @@ button.secondary {
     font-size: clamp(0.8rem, 0.9rem, 1rem);
     transition: background-color 0.2s;
 }
-.filter-clear-btn:hover {
+.filter-clear-btn:hover,
+.filter-ai-btn:hover {
     background-color: var(--hover-color);
     border-color: var(--accent-color);
 }

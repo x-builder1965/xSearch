@@ -2,9 +2,13 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.61.1';
+// version   = 'Ver1.62.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
+const GEMINI_API_KEY = '';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const BASE_PROMPT = `ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）のタイトルをリストとして返してください。返答はJSON形式の配列で、各要素はビデオ（アニメ、映画）のタイトル（文字列）である必要があります。例: ["タイトル1", "タイトル2"]。検索語に関連するタイトルが見つからない場合は、空の配列を返してください。`;
+
 // 項目指定記号と内部プロパティのマッピング定義
 const fieldMappings = {
     '[全]': 'all',
@@ -24,6 +28,9 @@ const fieldMappings = {
     '[視聴]': 'viewCount',
     '[状態]': 'playlistStatus'
 };
+const fieldSymbols = Object.fromEntries(
+    Object.entries(fieldMappings).map(([symbol, field]) => [field, symbol])
+);
 // thに対応する項目指定記号のマッピング（新しいテーブルの列順に対応）
 const thSymbols = [
     '[分類]',
@@ -96,12 +103,15 @@ let appState = {                    // localStorage管理情報
 let toastTimer = null;          // トースター表示タイマー
 let toastStartTime = 0;         // トースター表示開始時間
 let toastRemainingTime = 3000;  // デフォルトのトースター表示時間（3秒）
+const activeToastTimers = new Map();
 let startTime = null;           // 処理開始時刻
 let recentFileTimes = [];       // 直近の処理時間を保持する配列
 let lastItemTime = null;        // 前回のアイテム受信時刻
 let activePopupMenu = null;     // アクティブなポップアップメニュー要素の保持
 let hasForceSaveItems = false;  // 「保存」がON設定のアイテムが含まれているか判定
 let filterTimer = null;         // タイマーIDを保持する変数
+let filterRequestId = 0;
+const geminiAnimeTitleCache = new Map();
 
 document.addEventListener('DOMContentLoaded', async () => {
     // 🔲初期処理🔲
@@ -151,6 +161,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerFilterInputKeydown();
     // 🆑（クリアボタン）ベントのリスナー登録
     registerFilterClearBtnClick();
+    // ✨（AI検索ボタン）クリックイベントのリスナー登録
+    registerFilterAiBtnClick();
     // リストの各見出し項目（th）の右クリックベントのリスナー登録
     registerPlaylistTableThContextmenu();
     // トースタークリックイベントのリスナー登録
@@ -530,8 +542,9 @@ function renderTable() {
                 e.stopPropagation();
                 closePopupMenu();
                 if (col.symbol) {
-                    const val = getFilterValue(col.symbol, textVal, item);
-                    insertFilterItem(col.symbol, col.isCheckbox ? `${col.symbol} ${val}, ` : val);
+                    const filterSymbol = col.isCheckbox ? '[保存]' : fieldSymbols[col.symbol] || col.symbol;
+                    const val = getFilterValue(filterSymbol, textVal, item);
+                    insertFilterItem(filterSymbol, val);
                 }
             });
 
@@ -1424,6 +1437,7 @@ function registerDocumentMousedown() {
 function registerFilterInputInput() {
     const filterInput = document.getElementById('filter-input');
     filterInput.addEventListener('input', () => {
+        filterRequestId++;
         saveFilterCondition();
         // 既存のタイマーをクリアして再設定（入力が終わってから3秒後）
         if (filterTimer) {
@@ -1533,6 +1547,21 @@ function registerFilterClearBtnClick() {
     clearBtn.addEventListener('click', () => {
         filterInput.value = '';
         applyFilter();
+    });
+}
+
+function registerFilterAiBtnClick() {
+    const aiBtn = document.getElementById('filter-ai-btn');
+    const filterInput = document.getElementById('filter-input');
+    aiBtn.addEventListener('click', () => {
+        if (filterTimer) {
+            clearTimeout(filterTimer);
+            filterTimer = null;
+        }
+        filterInput.value = '[AI] ';
+        saveFilterCondition();
+        filterInput.focus();
+        filterInput.setSelectionRange(filterInput.value.length, filterInput.value.length);
     });
 }
 
@@ -1811,13 +1840,22 @@ function saveToLocalStorage() {
 
 // トーストを非表示にする共通関数
 function hideToast() {
+    const container = document.getElementById('toast-container');
+    container?.querySelectorAll('.toast').forEach(toastEl => {
+        const timer = activeToastTimers.get(toastEl);
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
+        activeToastTimers.delete(toastEl);
+        toastEl.remove();
+    });
+
     const toastMessage = document.getElementById('toast-message');
-    if (!toastMessage) return;
     if (toastTimer) {
         clearTimeout(toastTimer);
         toastTimer = null;
     }
-    toastMessage.classList.add('hidden');
+    toastMessage?.classList.add('hidden');
 }
 
 // 呼び出し例:
@@ -1850,8 +1888,11 @@ function showToast(message, type = 'info', displayTime = 6000) {
     const startTimer = (duration) => {
         startTime = Date.now();
         timer = setTimeout(() => {
+            timer = null;
+            activeToastTimers.delete(toastEl);
             removeToast();
         }, duration);
+        activeToastTimers.set(toastEl, timer);
     };
 
     // トースト削除関数（アニメーション付き）
@@ -1860,6 +1901,7 @@ function showToast(message, type = 'info', displayTime = 6000) {
             clearTimeout(timer);
             timer = null;
         }
+        activeToastTimers.delete(toastEl);
         toastEl.classList.add('hidden');
         // トランジション終了後にDOMから完全削除
         setTimeout(() => {
@@ -1874,6 +1916,7 @@ function showToast(message, type = 'info', displayTime = 6000) {
         if (timer) {
             clearTimeout(timer);
             timer = null;
+            activeToastTimers.delete(toastEl);
             const elapsed = Date.now() - startTime;
             remainingTime = Math.max(0, remainingTime - elapsed);
         }
@@ -1957,6 +2000,167 @@ function filterItems(items, query) {
             });
         });
     });
+}
+
+function fuzzyTitleIncludes(text, pattern) {
+    if (!text || !pattern) return false;
+    if (text.includes(pattern)) return true;
+
+    const textChars = Array.from(text);
+    const patternChars = Array.from(pattern);
+    if (patternChars.length < 4) return false;
+
+    const maxDistance = Math.max(1, Math.floor(patternChars.length * 0.2));
+    let previousRow = Array.from({ length: patternChars.length + 1 }, (_, index) => index);
+
+    for (const textChar of textChars) {
+        const currentRow = new Array(patternChars.length + 1);
+        currentRow[0] = 0;
+        for (let index = 1; index <= patternChars.length; index++) {
+            const substitutionCost = patternChars[index - 1] === textChar ? 0 : 1;
+            currentRow[index] = Math.min(
+                currentRow[index - 1] + 1,
+                previousRow[index] + 1,
+                previousRow[index - 1] + substitutionCost
+            );
+        }
+        if (currentRow[patternChars.length] <= maxDistance) return true;
+        previousRow = currentRow;
+    }
+
+    return false;
+}
+
+async function filterItemsWithAI(items, query) {
+    let currentFieldContext = '[全]';
+    const conditionGroups = query.split(/[,，]/).map(part => {
+        const trimmedPart = part.trim();
+        if (/\[AI\]\s*(?=\[[^\]]+\]|$)/.test(trimmedPart)) {
+            throw new Error('[AI] の後に検索語を入力してください。');
+        }
+
+        const parsed = parseAndConditions(trimmedPart, currentFieldContext);
+        currentFieldContext = parsed.lastField;
+
+        const conditions = [];
+        for (let index = 0; index < parsed.conditions.length;) {
+            const condition = parsed.conditions[index];
+            if (condition.field === '[AI]') {
+                const promptParts = [];
+                while (index < parsed.conditions.length && parsed.conditions[index].field === '[AI]') {
+                    promptParts.push(parsed.conditions[index].expression);
+                    index++;
+                }
+                conditions.push({ type: 'ai', prompt: promptParts.join(' ') });
+            } else {
+                conditions.push({ type: 'normal', condition });
+                index++;
+            }
+        }
+        return conditions;
+    }).filter(group => group.length > 0);
+
+    const aiPrompts = [...new Set(conditionGroups
+        .flatMap(group => group.filter(condition => condition.type === 'ai').map(condition => condition.prompt)))];
+    if (aiPrompts.length === 0) {
+        return filterItems(items, query);
+    }
+
+    const titleLists = await Promise.all(aiPrompts.map(getGeminiAnimeTitles));
+    const normalizeTitle = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    const aiMatchSets = new Map(aiPrompts.map((prompt, index) => {
+        const searchTitles = titleLists[index].map(normalizeTitle).filter(Boolean);
+        const matches = new Set(items.filter(item => {
+            const seriesName = normalizeTitle(item.seriesName);
+            return searchTitles.some(title => fuzzyTitleIncludes(seriesName, title));
+        }));
+        return [prompt, matches];
+    }));
+
+    return items.filter(item => conditionGroups.some(group => group.every(condition => {
+        if (condition.type === 'ai') {
+            return aiMatchSets.get(condition.prompt).has(item);
+        }
+        const internalField = fieldMappings[condition.condition.field] || 'all';
+        return evaluateSingleCondition(item, internalField, condition.condition.expression);
+    })));
+}
+
+async function getGeminiAnimeTitles(prompt) {
+    if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY') {
+        throw new Error('Gemini APIキーが設定されていません。AI検索は現在利用できません。');
+    }
+
+    if (!geminiAnimeTitleCache.has(prompt)) {
+        const request = (async () => {
+            const highDemandMessage = 'gemini-3.5-flash-lite is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.';
+            let data;
+            for (let retryCount = 0; ; retryCount++) {
+                const response = await fetch(
+                    'https://generativelanguage.googleapis.com/v1beta/interactions',
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': GEMINI_API_KEY,
+                            'Api-Revision': '2026-05-20'
+                        },
+                        body: JSON.stringify({
+                            model: GEMINI_MODEL,
+                            input: `${BASE_PROMPT} 検索語: ${prompt}`,
+                            response_format: {
+                                type: 'text',
+                                mime_type: 'application/json',
+                                schema: {
+                                    type: 'array',
+                                    items: { type: 'string' }
+                                }
+                            },
+                            store: false
+                        })
+                    }
+                );
+                data = await response.json();
+                if (response.ok) break;
+
+                const errorMessage = data.error?.message || `Gemini API エラー (${response.status})`;
+                if (!errorMessage.includes(highDemandMessage) || retryCount >= 3) {
+                    throw new Error(errorMessage);
+                }
+                await new Promise(resolve => setTimeout(resolve, 250));
+            }
+
+            const responseText = data.steps
+                ?.filter(step => step.type === 'model_output')
+                .flatMap(step => step.content || [])
+                .filter(content => content.type === 'text')
+                .map(content => content.text || '')
+                .join('')
+                .trim();
+            if (!responseText) {
+                throw new Error('Gemini APIから検索結果が返されませんでした。');
+            }
+
+            let titles;
+            try {
+                titles = JSON.parse(responseText);
+            } catch {
+                throw new Error('Gemini APIの応答をタイトル一覧として読み取れませんでした。');
+            }
+            if (!Array.isArray(titles) || !titles.every(title => typeof title === 'string')) {
+                throw new Error('Gemini APIの応答形式が正しくありません。');
+            }
+            return titles.map(title => title.trim()).filter(Boolean);
+        })();
+        geminiAnimeTitleCache.set(prompt, request);
+    }
+
+    try {
+        return await geminiAnimeTitleCache.get(prompt);
+    } catch (error) {
+        geminiAnimeTitleCache.delete(prompt);
+        throw error;
+    }
 }
 
 // 1つのブロック内のスペース区切りからAND条件のリストを抽出するパーサー
@@ -2118,14 +2322,33 @@ function splitByOr(query) {
 }
 
 // リアルタイムフィルタリングと件数表示の更新
-function applyFilter() {
+async function applyFilter() {
+    hideToast(); // 既存のトーストを消す
+    const requestId = ++filterRequestId;
     const inputElem = document.getElementById('filter-input');
     const query = inputElem.value;
     saveFilterCondition();
     
+    // フィルタリング中に入力が変更された場合は、古いリクエストを無視する
+    if (requestId !== filterRequestId || inputElem.value !== query) {
+        return;
+    }
+
+    if (query !== '') {
+        showToast('フィルタを実行中...');
+    }
+
     // 全データ（appState.rawItems または元のリスト）からフィルタリング
     const sourceItems = appState.rawItems || appState.items;
-    const filteredItems = filterItems(sourceItems, query);
+    let filteredItems;
+    try {
+        filteredItems = await filterItemsWithAI(sourceItems, query);
+    } catch (error) {
+        if (requestId === filterRequestId && inputElem.value === query) {
+            showToast(`AIフィルタに失敗しました: ${error.message}`, 'error', 10000);
+        }
+        return;
+    }
 
     // 【対策】現在選択されているプレイリストパスが、今回のフィルタ後のリストに存在するかチェックする
     if (appState.selectedPlaylistPath) {
@@ -2159,6 +2382,18 @@ function applyFilter() {
 
     if (typeof updateDashboardFilterCondition === 'function') {
         updateDashboardFilterCondition();
+    }
+
+    hideToast(); // 表示中の全トーストを消す
+    // フィルタリング完了のトースト表示
+    if (query === '') {
+        showToast('フィルタを解除しました。');
+    } else {
+        if (filteredCount === 0) {
+            showToast('フィルタ条件に一致する項目はありません。', 'warning');
+        } else {
+            showToast('フィルタが完了しました。');
+        }
     }
 }
 
