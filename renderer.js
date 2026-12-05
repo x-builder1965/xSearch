@@ -2,12 +2,19 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.63.1';
+// version   = 'Ver1.64.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
 const GEMINI_API_KEY_STORAGE_KEY = 'geminiApiKey';
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL_STORAGE_KEY = 'geminiModel';
+const GEMINI_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen'
+];
+const DEFAULT_GEMINI_MODEL = GEMINI_MODELS[0];
 const BASE_PROMPT = `
 あなたは日本のビデオ（アニメ、映画）史に精通したデータベース兼コンシェルジュです。
 ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）のタイトルをリストとして返してください。
@@ -319,6 +326,11 @@ async function setupHTMLLoad() {
 // ローカルストレージから状態を復元
 function loadFromLocalStorage() {
     GEMINI_API_KEY = localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)?.trim() || '';
+    const savedGeminiModel = localStorage.getItem(GEMINI_MODEL_STORAGE_KEY);
+    const geminiModelSelect = document.getElementById('filter-ai-model');
+    if (GEMINI_MODELS.includes(savedGeminiModel)) {
+        geminiModelSelect.value = savedGeminiModel;
+    }
     const saved = localStorage.getItem('playlist_app_state');
     if (saved) {
         try {
@@ -1580,7 +1592,14 @@ function registerFilterClearBtnClick() {
 // ✨（AI検索ボタン）クリックイベントのリスナー登録
 function registerFilterAiBtnClick() {
     const aiBtn = document.getElementById('filter-ai-btn');
+    const modelSelect = document.getElementById('filter-ai-model');
     const filterInput = document.getElementById('filter-input');
+    modelSelect.addEventListener('change', () => {
+        localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, modelSelect.value);
+        if (/\[AI\]/.test(filterInput.value)) {
+            applyFilter(true);
+        }
+    });
     aiBtn.addEventListener('click', () => {
         if (filterTimer) {
             clearTimeout(filterTimer);
@@ -2094,7 +2113,9 @@ async function filterItemsWithAI(items, query) {
         return filterItems(items, query);
     }
 
-    const titleLists = await Promise.all(aiPrompts.map(getGeminiAnimeTitles));
+    const modelSelect = document.getElementById('filter-ai-model');
+    const model = GEMINI_MODELS.includes(modelSelect.value) ? modelSelect.value : DEFAULT_GEMINI_MODEL;
+    const titleLists = await Promise.all(aiPrompts.map(prompt => getGeminiAnimeTitles(prompt, model)));
     // titleListsをconsole.log()で出力
     console.log(`AIプロンプト: `, aiPrompts);
     console.log(`AI検索結果: `, titleLists);
@@ -2117,14 +2138,15 @@ async function filterItemsWithAI(items, query) {
     })));
 }
 
-async function getGeminiAnimeTitles(prompt) {
+async function getGeminiAnimeTitles(prompt, model) {
     if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY') {
         throw new Error('Gemini APIキーが設定されていません。AI検索は現在利用できません。');
     }
 
-    if (!geminiAnimeTitleCache.has(prompt)) {
+    const cacheKey = JSON.stringify([model, prompt]);
+    if (!geminiAnimeTitleCache.has(cacheKey)) {
         const request = (async () => {
-            const highDemandMessage = 'gemini-3.5-flash-lite is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.';
+            const highDemandMessage = `${model} is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.`;
             let data;
             for (let retryCount = 0; ; retryCount++) {
                 const response = await fetch(
@@ -2137,7 +2159,7 @@ async function getGeminiAnimeTitles(prompt) {
                             'Api-Revision': '2026-05-20'
                         },
                         body: JSON.stringify({
-                            model: GEMINI_MODEL,
+                            model,
                             input: `${BASE_PROMPT} 検索語: ${prompt}`,
                             response_format: {
                                 type: 'text',
@@ -2187,13 +2209,13 @@ async function getGeminiAnimeTitles(prompt) {
             }
             return flatTitles.map(title => title.trim()).filter(Boolean);
         })();
-        geminiAnimeTitleCache.set(prompt, request);
+        geminiAnimeTitleCache.set(cacheKey, request);
     }
 
     try {
-        return await geminiAnimeTitleCache.get(prompt);
+        return await geminiAnimeTitleCache.get(cacheKey);
     } catch (error) {
-        geminiAnimeTitleCache.delete(prompt);
+        geminiAnimeTitleCache.delete(cacheKey);
         throw error;
     }
 }

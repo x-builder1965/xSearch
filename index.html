@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver1.62.1';
+ version   = 'Ver1.64.1';
  --------------------------------------------------------------------- -->
 <!DOCTYPE html>
 <html lang="ja" data-theme="dark">
@@ -56,6 +56,12 @@
                 <div id="filter-container" class="filter-container">
                     <div id="filter-count" class="filter-count">(0/0)</div>
                     <button id="filter-ai-btn" class="filter-ai-btn" type="button" title="AI検索" aria-label="AI検索">✨</button>
+                    <select id="filter-ai-model" class="filter-ai-model" title="AI検索モデル" aria-label="AI検索モデル">
+                        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                        <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                        <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                        <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+                    </select>
                     <input type="text" id="filter-input" class="filter-input" placeholder="フィルタ条件を入力... (例: [シリーズ]ああああ, [話数]>10, [AI]タイムリープ)">
                     <button id="filter-clear-btn" class="filter-clear-btn" title="入力クリア">🆑</button>
                 </div>
