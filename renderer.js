@@ -8,7 +8,12 @@
 let GEMINI_API_KEY = '';
 const GEMINI_API_KEY_STORAGE_KEY = 'geminiApiKey';
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const BASE_PROMPT = `ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）を５０タイトルのリストとして返してください。返答はJSON形式の配列で、各要素はビデオ（アニメ、映画）のタイトル（文字列）である必要があります。例: ["タイトル1", "タイトル2"]。検索語に関連するタイトルが見つからない場合は、空の配列を返してください。`;
+const BASE_PROMPT = `
+あなたは日本のビデオ（アニメ、映画）史に精通したデータベース兼コンシェルジュです。
+ユーザーが入力した検索語に基づいて、関連するビデオ（アニメ、映画）のタイトルをリストとして返してください。
+返答はJSON形式の配列で、各要素はビデオ（アニメ、映画）のタイトル（文字列）である必要があります。
+例: ["タイトル1", "タイトル2"]。
+検索語に関連するタイトルが見つからない場合は、空の配列を返してください。`;
 
 // 項目指定記号と内部プロパティのマッピング定義
 const fieldMappings = {
@@ -2090,6 +2095,9 @@ async function filterItemsWithAI(items, query) {
     }
 
     const titleLists = await Promise.all(aiPrompts.map(getGeminiAnimeTitles));
+    // titleListsをconsole.log()で出力
+    console.log(`AIプロンプト: `, aiPrompts);
+    console.log(`AI検索結果: `, titleLists);
     const normalizeTitle = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
     const aiMatchSets = new Map(aiPrompts.map((prompt, index) => {
         const searchTitles = titleLists[index].map(normalizeTitle).filter(Boolean);
