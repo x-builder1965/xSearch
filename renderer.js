@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.64.1';
+// version   = 'Ver1.65.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -2138,6 +2138,37 @@ async function filterItemsWithAI(items, query) {
     })));
 }
 
+function getJapaneseGeminiApiErrorMessage(httpStatus, apiStatus) {
+    if (httpStatus === 400 && apiStatus === 'FAILED_PRECONDITION') {
+        return '無料枠を利用できない地域か、課金設定・プロジェクトの準備が完了していません。設定を確認してください。';
+    }
+
+    switch (httpStatus) {
+        case 400:
+            return 'リクエスト内容が正しくありません。JSON構文、パラメータ、MIMEタイプ、入力トークン上限を確認してください。';
+        case 401:
+            return 'APIキーが未設定、誤り、または期限切れです。Gemini APIキーを確認してください。';
+        case 402:
+            return '前払い残高が不足しているか、課金が停止されています。お支払い設定を確認してください。';
+        case 403:
+            return 'APIキーの権限不足、無効化、またはIP・リファラ制限により拒否されました。APIの有効化やキーの状態を確認してください。';
+        case 404:
+            return '指定したモデルまたはエンドポイントが見つからないか、キャッシュの期限が切れています。モデル設定を確認してください。';
+        case 408:
+            return '通信中にタイムアウトしました。時間をおいて再試行してください。';
+        case 429:
+            return '1分・1日の利用上限または利用枠ゼロの制限に達したか、サービスが混雑しています。しばらく待ってから再試行してください。';
+        case 500:
+            return 'Gemini側の一時的な障害、または入力データの形式・サイズの問題で処理できませんでした。入力を確認し、時間をおいて再試行してください。';
+        case 503:
+            return 'Geminiサービスが一時的に過負荷またはメンテナンス中です。時間をおいて再試行してください。';
+        case 504:
+            return 'サーバー側で処理がタイムアウトしました。入力を短くするか、時間をおいて再試行してください。';
+        default:
+            return `Gemini APIでエラーが発生しました (HTTP ${httpStatus})。時間をおいて再試行してください。`;
+    }
+}
+
 async function getGeminiAnimeTitles(prompt, model) {
     if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY') {
         throw new Error('Gemini APIキーが設定されていません。AI検索は現在利用できません。');
@@ -2176,9 +2207,9 @@ async function getGeminiAnimeTitles(prompt, model) {
                 data = await response.json();
                 if (response.ok) break;
 
-                const errorMessage = data.error?.message || `Gemini API エラー (${response.status})`;
-                if (!errorMessage.includes(highDemandMessage) || retryCount >= 3) {
-                    throw new Error(errorMessage);
+                const apiErrorMessage = data.error?.message || `Gemini API エラー (${response.status})`;
+                if (!apiErrorMessage.includes(highDemandMessage) || retryCount >= 3) {
+                    throw new Error(getJapaneseGeminiApiErrorMessage(response.status, data.error?.status));
                 }
                 await new Promise(resolve => setTimeout(resolve, 250));
             }
@@ -2392,7 +2423,7 @@ async function applyFilter(isMessage = false) {
     }
 
     if (query !== '' && isMessage) {
-        showToast('フィルタを実行中...');
+        showToast('フィルタを実行中...','info', 60000);
     }
 
     // 全データ（appState.rawItems または元のリスト）からフィルタリング
@@ -2402,7 +2433,8 @@ async function applyFilter(isMessage = false) {
         filteredItems = await filterItemsWithAI(sourceItems, query);
     } catch (error) {
         if (requestId === filterRequestId && inputElem.value === query) {
-            showToast(`AIフィルタに失敗しました: ${error.message}`, 'error', 10000);
+            hideToast(); // 表示中の全トーストを消す
+            showToast(`AIフィルタ失敗: ${error.message}`, 'error', 10000);
         }
         return;
     }
