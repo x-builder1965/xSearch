@@ -2434,7 +2434,7 @@ async function applyFilter(isMessage = false) {
     } catch (error) {
         if (requestId === filterRequestId && inputElem.value === query) {
             hideToast(); // 表示中の全トーストを消す
-            showToast(`AI検索失敗: ${error.message}`, 'error', 10000);
+            showToast(`AI検索エラー: ${error.message}`, 'error', 10000);
         }
         return;
     }
