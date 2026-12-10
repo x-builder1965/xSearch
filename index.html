@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver1.64.1';
+ version   = 'Ver2.01.1';
  --------------------------------------------------------------------- -->
 <!DOCTYPE html>
 <html lang="ja" data-theme="dark">
@@ -54,6 +54,11 @@
                 </div>
                 <!-- フィルタパネル -->
                 <div id="filter-container" class="filter-container">
+                    <div class="list-panel-header">
+                        <button id="tree-toggle-btn" type="button" title="ツリーリスト表示切替" aria-label="ツリーリスト表示切替">☰</button>
+                        <button id="tree-collapse-all-btn" type="button" title="全て折畳" aria-label="全て折畳">▶️</button>
+                        <button id="tree-expand-all-btn" type="button" title="全て展開" aria-label="全て展開">🔽</button>
+                    </div>
                     <div id="filter-count" class="filter-count">(0/0)</div>
                     <button id="filter-ai-btn" class="filter-ai-btn" type="button" title="AI検索" aria-label="AI検索">✨</button>
                     <select id="filter-ai-model" class="filter-ai-model" title="AI検索モデル" aria-label="AI検索モデル">
@@ -66,31 +71,39 @@
                     <button id="filter-clear-btn" class="filter-clear-btn" title="入力クリア">🆑</button>
                 </div>
                 <!-- リストパネル -->
-                <main class="table-container">
-                    <table id="playlist-table">
-                        <thead class="table-header">
-                            <tr>
-                                <th>分類</th>
-                                <th>音</th>
-                                <th>放映期間</th>
-                                <th>評価</th>
-                                <th>シリーズ</th>
-                                <th>ジャンル・#タグ</th>
-                                <th><input type="checkbox" id="select-all-save" title="全選択/全解除"></th>
-                                <th>TID</th>
-                                <th>音</th>
-                                <th>放映年月</th>
-                                <th>評価</th>
-                                <th>タイトル</th>
-                                <th>話数</th>
-                                <th>視聴</th>
-                                <th>状態</th>
-                            </tr>
-                        </thead>
-                        <tbody id="table-body">
-                            <!-- 動的生成 -->
-                        </tbody>
-                    </table>
+                <main class="table-workspace">
+                    <div class="list-panel-content">
+                        <aside id="series-tree-panel" class="series-tree-panel" aria-label="シリーズツリー">
+                            <div id="series-tree" class="series-tree"></div>
+                        </aside>
+                        <div id="tree-resizer" class="tree-resizer" role="separator" aria-orientation="vertical"></div>
+                        <div class="table-container">
+                            <table id="playlist-table">
+                                <thead class="table-header">
+                                    <tr>
+                                        <th>分類</th>
+                                        <th>音</th>
+                                        <th>放映期間</th>
+                                        <th>評価</th>
+                                        <th>シリーズ</th>
+                                        <th>ジャンル・#タグ</th>
+                                        <th><input type="checkbox" id="select-all-save" title="全選択/全解除"></th>
+                                        <th>TID</th>
+                                        <th>音</th>
+                                        <th>放映年月</th>
+                                        <th>評価</th>
+                                        <th>タイトル</th>
+                                        <th>話数</th>
+                                        <th>視聴</th>
+                                        <th>状態</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body">
+                                    <!-- 動的生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </main>
                 <!-- ステータスパネル -->
                 <div class="status-display" id="status-display">ステータス表示</div>

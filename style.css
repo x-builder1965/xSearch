@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver1.64.1';
+ * version   = 'Ver2.01.1';
  * --------------------------------------------------------------------- */
 /* 🔲カラー設定🔲 */
 /* ダークモード（デフォルト） */
@@ -404,6 +404,133 @@ button.secondary {
 }
 
 /* 🔲メイン：リストパネル🔲 */
+.table-workspace {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.list-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--panel-bg);
+    font-weight: bold;
+}
+#tree-toggle-btn,
+#tree-collapse-all-btn,
+#tree-expand-all-btn {
+    padding: 2px 8px;
+    line-height: 1.2;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+}
+.list-panel-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+.series-tree-panel {
+    flex: 0 0 clamp(160px, 18vw, 300px);
+    width: clamp(160px, 18vw, 300px);
+    min-width: 120px;
+    max-width: 60%;
+    overflow: auto;
+    background-color: var(--panel-bg);
+}
+.series-tree-panel::-webkit-scrollbar {
+    width: 8px;
+}
+.series-tree-panel::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+.series-tree-panel::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+}
+.series-tree-panel::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+.series-tree-panel.hidden {
+    display: none;
+}
+.series-tree {
+    padding: 6px;
+}
+.tree-group {
+    margin: 2px 0;
+}
+.tree-node {
+    display: inline-block;
+    width: 100%;
+    margin: 1px 0;
+    padding: 3px 6px;
+    text-align: left;
+    background: transparent;
+    color: var(--text-color);
+    border-radius: 3px;
+    font-weight: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tree-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+.tree-row-category {
+    padding-left: 0;
+}
+.tree-row-kana {
+    padding-left: 18px;
+}
+.tree-row-series {
+    padding-left: 34px;
+}
+.tree-toggle-mark {
+    flex: 0 0 auto;
+    width: 24px;
+    margin: 0;
+    padding: 3px 2px;
+    background: transparent;
+    color: var(--text-color);
+    line-height: 1.2;
+}
+.tree-row .tree-node {
+    width: auto;
+    flex: 1;
+}
+.tree-node:hover {
+    background-color: var(--hover-color);
+}
+.tree-category {
+    font-weight: bold;
+    color: var(--app-color);
+}
+.tree-kana {
+    padding-left: 18px;
+}
+.tree-series {
+    padding-left: 34px;
+}
+.tree-resizer {
+    flex: 0 0 5px;
+    width: 5px;
+    cursor: col-resize;
+    background-color: var(--border-color);
+}
+.tree-resizer.hidden {
+    display: none;
+}
 .table-container {
     flex: 1;
     min-height: 0;

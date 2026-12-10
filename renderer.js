@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.65.1';
+// version   = 'Ver2.01.1';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -26,6 +26,7 @@ const BASE_PROMPT = `
 const fieldMappings = {
     '[全]': 'all',
     '[分類]': 'category',
+    '[S50音]': 'seriesKana',
     '[S音]': 'seriesKana',
     '[放映期間]': 'seriesPeriod',
     '[S評価]': 'seriesRating',
@@ -111,7 +112,12 @@ let appState = {                    // localStorage管理情報
     genreModalWidth: '800px',       // ジャンル編集モーダルの幅
     genreModalHeight: '250px',      // ジャンル編集モーダルの高さ
     genreModalX: null,              // ジャンル編集モーダルのX座標（左からの位置）
-    genreModalY: null               // ジャンル編集モーダルのY座標（上からの位置）
+    genreModalY: null,              // ジャンル編集モーダルのY座標（上からの位置）
+    treeVisible: true,              // シリーズツリー表示状態
+    treeWidth: 240,                 // シリーズツリーの幅
+    treeCollapsedAll: false,        // 全て折畳状態
+    collapsedCategories: [],        // 個別に折畳中の分類
+    collapsedSeriesKanas: []        // 個別に折畳中の分類・50音
 };
 let toastTimer = null;          // トースター表示タイマー
 let toastStartTime = 0;         // トースター表示開始時間
@@ -210,6 +216,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerChangelogCloseBtnClick();
     // ダッシュボード切替のクリックイベントのリスナー登録
     registerViewToggleEvents();
+    // シリーズツリーの表示・リサイズ・選択イベントのリスナー登録
+    registerSeriesTreeEvents();
 
     if (!GEMINI_API_KEY) {
         showToast("Gemini APIキーがlocalStorageにありません。", 'warning', 10000);
@@ -431,6 +439,9 @@ function loadFromLocalStorage() {
             if (savedFilterCondition !== null) {
                 document.getElementById('filter-input').value = savedFilterCondition;
             }
+
+            applySeriesTreeState();
+            renderSeriesTree();
         } catch (e) {
             console.error('Failed to load localStorage:', e);
         }
@@ -1768,6 +1779,240 @@ function registerChangelogCloseBtnClick() {
     });
 }
 
+function applySeriesTreeState() {
+    const panel = document.getElementById('series-tree-panel');
+    const resizer = document.getElementById('tree-resizer');
+    if (!panel || !resizer) return;
+
+    const width = Math.min(600, Math.max(120, Number(appState.treeWidth) || 240));
+    appState.treeWidth = width;
+    panel.style.flexBasis = `${width}px`;
+    panel.style.width = `${width}px`;
+
+    const hidden = appState.treeVisible === false;
+    panel.classList.toggle('hidden', hidden);
+    resizer.classList.toggle('hidden', hidden);
+}
+
+function renderSeriesTree() {
+    const tree = document.getElementById('series-tree');
+    if (!tree) return;
+
+    const hierarchy = new Map();
+    const sourceItems = appState.rawItems || appState.items || [];
+    appState.collapsedCategories = Array.isArray(appState.collapsedCategories) ? appState.collapsedCategories : [];
+    appState.collapsedSeriesKanas = Array.isArray(appState.collapsedSeriesKanas) ? appState.collapsedSeriesKanas : [];
+
+    sourceItems.forEach(item => {
+        const category = String(item.category || '').trim();
+        const kana = String(item.seriesKana || '').trim() || '-';
+        const seriesName = String(item.seriesName || '').trim();
+        if (!category) return;
+
+        if (!hierarchy.has(category)) hierarchy.set(category, new Map());
+        const kanaMap = hierarchy.get(category);
+        if (!kanaMap.has(kana)) kanaMap.set(kana, new Set());
+        if (seriesName) kanaMap.get(kana).add(seriesName);
+    });
+
+    const sortedCategories = Array.from(hierarchy.keys()).sort((a, b) => a.localeCompare(b, 'ja'));
+    tree.innerHTML = '';
+
+    sortedCategories.forEach(category => {
+        const categoryGroup = document.createElement('div');
+        categoryGroup.className = 'tree-group';
+
+        const categoryRow = document.createElement('div');
+        categoryRow.className = 'tree-row tree-row-category';
+        const categoryExpanded = !appState.treeCollapsedAll && !appState.collapsedCategories.includes(category);
+        const categoryMark = document.createElement('button');
+        categoryMark.type = 'button';
+        categoryMark.className = 'tree-toggle-mark';
+        categoryMark.textContent = categoryExpanded ? '🔽' : '▶️';
+        categoryMark.title = categoryExpanded ? '分類を折畳' : '分類を展開';
+        categoryMark.addEventListener('click', () => toggleSeriesTreeCategory(category));
+        const categoryButton = document.createElement('button');
+        categoryButton.type = 'button';
+        categoryButton.className = 'tree-node tree-category';
+        categoryButton.textContent = category;
+        categoryButton.title = category;
+        categoryButton.addEventListener('click', () => setSeriesTreeFilter(category));
+        categoryRow.appendChild(categoryMark);
+        categoryRow.appendChild(categoryButton);
+        categoryGroup.appendChild(categoryRow);
+
+        const kanaMap = hierarchy.get(category);
+        if (!categoryExpanded) {
+            tree.appendChild(categoryGroup);
+            return;
+        }
+
+        Array.from(kanaMap.keys()).sort((a, b) => a.localeCompare(b, 'ja')).forEach(kana => {
+            const kanaGroup = document.createElement('div');
+            kanaGroup.className = 'tree-group';
+            const kanaKey = `${category}\u0000${kana}`;
+            const kanaExpanded = !appState.collapsedSeriesKanas.includes(kanaKey);
+
+            const kanaRow = document.createElement('div');
+            kanaRow.className = 'tree-row tree-row-kana';
+            const kanaMark = document.createElement('button');
+            kanaMark.type = 'button';
+            kanaMark.className = 'tree-toggle-mark';
+            kanaMark.textContent = kanaExpanded ? '🔽' : '▶️';
+            kanaMark.title = kanaExpanded ? '50音を折畳' : '50音を展開';
+            kanaMark.addEventListener('click', () => toggleSeriesTreeKana(category, kana));
+            const kanaButton = document.createElement('button');
+            kanaButton.type = 'button';
+            kanaButton.className = 'tree-node tree-kana';
+            kanaButton.textContent = kana;
+            kanaButton.title = kana;
+            kanaButton.addEventListener('click', () => setSeriesTreeFilter(category, kana));
+            kanaRow.appendChild(kanaMark);
+            kanaRow.appendChild(kanaButton);
+            kanaGroup.appendChild(kanaRow);
+
+            if (kanaExpanded) {
+                Array.from(kanaMap.get(kana)).sort((a, b) => a.localeCompare(b, 'ja')).forEach(seriesName => {
+                    const seriesRow = document.createElement('div');
+                    seriesRow.className = 'tree-row tree-row-series';
+                    const seriesButton = document.createElement('button');
+                    seriesButton.type = 'button';
+                    seriesButton.className = 'tree-node tree-series';
+                    seriesButton.textContent = seriesName;
+                    seriesButton.title = seriesName;
+                    seriesButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, seriesName));
+                    seriesRow.appendChild(seriesButton);
+                    kanaGroup.appendChild(seriesRow);
+                });
+            }
+
+            categoryGroup.appendChild(kanaGroup);
+        });
+
+        tree.appendChild(categoryGroup);
+    });
+}
+
+function setSeriesTreeFilter(category, kana, seriesName) {
+    const conditions = [`[分類] ${category}`];
+    if (kana) conditions.push(`[S50音] ${kana}`);
+    if (seriesName) conditions.push(`[シリーズ] ${seriesName}`);
+
+    const filterInput = document.getElementById('filter-input');
+    filterInput.value = conditions.join(' ');
+    filterInput.focus();
+    filterInput.setSelectionRange(filterInput.value.length, filterInput.value.length);
+    applyFilter(true);
+}
+
+function getSeriesTreeKeys() {
+    const categories = new Set();
+    const kanaKeys = new Set();
+    const sourceItems = appState.rawItems || appState.items || [];
+
+    sourceItems.forEach(item => {
+        const category = String(item.category || '').trim();
+        const kana = String(item.seriesKana || '').trim() || '-';
+        if (category) categories.add(category);
+        if (category && kana) kanaKeys.add(`${category}\u0000${kana}`);
+    });
+
+    return { categories: Array.from(categories), kanaKeys: Array.from(kanaKeys) };
+}
+
+function toggleSeriesTreeCategory(category) {
+    appState.collapsedCategories = Array.isArray(appState.collapsedCategories) ? appState.collapsedCategories : [];
+    const isExpanded = !appState.treeCollapsedAll && !appState.collapsedCategories.includes(category);
+
+    if (isExpanded) {
+        if (!appState.collapsedCategories.includes(category)) appState.collapsedCategories.push(category);
+    } else {
+        if (appState.treeCollapsedAll) {
+            const { categories } = getSeriesTreeKeys();
+            appState.collapsedCategories = categories.filter(value => value !== category);
+            appState.treeCollapsedAll = false;
+        } else {
+            appState.collapsedCategories = appState.collapsedCategories.filter(value => value !== category);
+        }
+    }
+
+    saveToLocalStorage();
+    renderSeriesTree();
+}
+
+function toggleSeriesTreeKana(category, kana) {
+    appState.collapsedSeriesKanas = Array.isArray(appState.collapsedSeriesKanas) ? appState.collapsedSeriesKanas : [];
+    const key = `${category}\u0000${kana}`;
+    if (appState.collapsedSeriesKanas.includes(key)) {
+        appState.collapsedSeriesKanas = appState.collapsedSeriesKanas.filter(value => value !== key);
+    } else {
+        appState.collapsedSeriesKanas.push(key);
+    }
+    saveToLocalStorage();
+    renderSeriesTree();
+}
+
+function collapseAllSeriesTree() {
+    const { categories, kanaKeys } = getSeriesTreeKeys();
+    appState.treeCollapsedAll = true;
+    appState.collapsedCategories = categories;
+    appState.collapsedSeriesKanas = kanaKeys;
+    saveToLocalStorage();
+    renderSeriesTree();
+}
+
+function expandAllSeriesTree() {
+    appState.treeCollapsedAll = false;
+    appState.collapsedCategories = [];
+    appState.collapsedSeriesKanas = [];
+    saveToLocalStorage();
+    renderSeriesTree();
+}
+
+function registerSeriesTreeEvents() {
+    const toggleButton = document.getElementById('tree-toggle-btn');
+    const collapseAllButton = document.getElementById('tree-collapse-all-btn');
+    const expandAllButton = document.getElementById('tree-expand-all-btn');
+    const resizer = document.getElementById('tree-resizer');
+    if (!toggleButton || !resizer) return;
+
+    toggleButton.addEventListener('click', () => {
+        appState.treeVisible = appState.treeVisible === false;
+        applySeriesTreeState();
+        saveToLocalStorage();
+    });
+
+    collapseAllButton?.addEventListener('click', collapseAllSeriesTree);
+    expandAllButton?.addEventListener('click', expandAllSeriesTree);
+
+    resizer.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        resizer.setPointerCapture(event.pointerId);
+
+        const content = document.querySelector('.list-panel-content');
+        const onMove = moveEvent => {
+            if (!content) return;
+            const rect = content.getBoundingClientRect();
+            const width = Math.min(600, Math.max(120, moveEvent.clientX - rect.left));
+            appState.treeWidth = width;
+            applySeriesTreeState();
+        };
+        const onUp = () => {
+            resizer.removeEventListener('pointermove', onMove);
+            resizer.removeEventListener('pointerup', onUp);
+            resizer.removeEventListener('pointercancel', onUp);
+            saveToLocalStorage();
+        };
+
+        resizer.addEventListener('pointermove', onMove);
+        resizer.addEventListener('pointerup', onUp);
+        resizer.addEventListener('pointercancel', onUp);
+    });
+
+    applySeriesTreeState();
+    renderSeriesTree();
+}
+
 // ダッシュボード切替のクリックイベントのリスナー登録
 function registerViewToggleEvents() {
     const dashBtn = document.getElementById('toggle-dashboard-btn');
@@ -2457,6 +2702,9 @@ async function applyFilter(isMessage = false) {
     // 表示用リストを更新
     appState.items = filteredItems;
     renderTable();
+    if (typeof renderSeriesTree === 'function') {
+        renderSeriesTree();
+    }
 
     // 保持しているカーソル位置（プレイリストパス）がある場合のみ復元
     if (appState.selectedPlaylistPath) {
