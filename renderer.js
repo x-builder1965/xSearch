@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.01.0';
+// version   = 'Ver2.02.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -1811,8 +1811,19 @@ function renderSeriesTree() {
 
         if (!hierarchy.has(category)) hierarchy.set(category, new Map());
         const kanaMap = hierarchy.get(category);
-        if (!kanaMap.has(kana)) kanaMap.set(kana, new Set());
-        if (seriesName) kanaMap.get(kana).add(seriesName);
+        if (!kanaMap.has(kana)) kanaMap.set(kana, new Map());
+        if (seriesName) {
+            const seriesMap = kanaMap.get(kana);
+            const seriesPeriod = String(item.seriesPeriod || '').trim() || '-';
+            const currentPeriod = seriesMap.get(seriesName);
+            if (
+                !seriesMap.has(seriesName) ||
+                (currentPeriod === '-' && seriesPeriod !== '-') ||
+                (seriesPeriod !== '-' && currentPeriod !== '-' && seriesPeriod.localeCompare(currentPeriod, 'ja') < 0)
+            ) {
+                seriesMap.set(seriesName, seriesPeriod);
+            }
+        }
     });
 
     const sortedCategories = Array.from(hierarchy.keys()).sort((a, b) => a.localeCompare(b, 'ja'));
@@ -1872,7 +1883,12 @@ function renderSeriesTree() {
             kanaGroup.appendChild(kanaRow);
 
             if (kanaExpanded) {
-                Array.from(kanaMap.get(kana)).sort((a, b) => a.localeCompare(b, 'ja')).forEach(seriesName => {
+                Array.from(kanaMap.get(kana)).sort(([nameA, periodA], [nameB, periodB]) => {
+                    const periodOrder = periodA === '-'
+                        ? (periodB === '-' ? 0 : 1)
+                        : (periodB === '-' ? -1 : periodA.localeCompare(periodB, 'ja'));
+                    return periodOrder || nameA.localeCompare(nameB, 'ja');
+                }).forEach(([seriesName]) => {
                     const seriesRow = document.createElement('div');
                     seriesRow.className = 'tree-row tree-row-series';
                     const seriesButton = document.createElement('button');
