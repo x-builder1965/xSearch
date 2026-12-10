@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.01.1';
+// version   = 'Ver2.01.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
