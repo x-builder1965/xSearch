@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.04.0';
+// version   = 'Ver2.05.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -1109,7 +1109,7 @@ function registerWindowApiProgress() {
 
         // 100件に達するごとに再描画とストレージ保存を実行
         if (appState.rawItems.length % 100 === 0) {
-            applyFilter();
+            applyFilter(false);
             saveToLocalStorage();
         }
     });
@@ -1128,7 +1128,7 @@ function registerSelectDirBtnClick() {
         
         appState.rawItems = [];
         appState.items = [];
-        applyFilter();
+        applyFilter(false);
 
         showProgress(0, 100, 'スキャン準備中...');
 
@@ -1152,7 +1152,7 @@ function registerSelectDirBtnClick() {
             appState.items = scanResults;
             appState.rawItems = [...scanResults];
             saveToLocalStorage();
-            applyFilter();
+            applyFilter(false);
         } catch (e) {
             console.error(e);
             showToast('スキャン中にエラーが発生しました。', 'error');
@@ -1186,7 +1186,7 @@ function registerFastSearchBtnClick() {
         // 画面表示用データおよび全体データをクリアしてテーブルを初期化
         appState.rawItems = [];
         appState.items = [];
-        applyFilter();
+        applyFilter(false);
 
         // 進捗バーの色変更・テキストの制御用のフラグやスタイルを適用
         const progressBar = document.getElementById('progress-bar');
@@ -1220,7 +1220,7 @@ function registerFastSearchBtnClick() {
             appState.items = syncedItems;
             appState.rawItems = [...syncedItems];
             saveToLocalStorage();
-            applyFilter();
+            applyFilter(false);
         } catch (e) {
             console.error(e);
             showToast('高速チェック中にエラーが発生しました。', 'error');
