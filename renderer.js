@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.02.0';
+// version   = 'Ver2.03.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -66,16 +66,16 @@ const thSymbols = [
 // カラム定義テーブル
 const TABLE_COLUMNS = [
     { index: 0, key: 'category', label: '分類', symbol: 'category', align: 'left' },
-    { index: 1, key: 'seriesKana', label: 'S音', symbol: 'seriesKana', align: 'left' },
-    { index: 2, key: 'seriesPeriod', label: '放映期間', symbol: 'seriesPeriod', align: 'left' },
-    { index: 3, key: 'seriesRating', label: '評価', symbol: 'seriesRating', align: 'left' },
+    { index: 1, key: 'seriesKana', label: 'S音', symbol: 'seriesKana', align: 'center' },
+    { index: 2, key: 'seriesPeriod', label: '放映期間', symbol: 'seriesPeriod', align: 'center' },
+    { index: 3, key: 'seriesRating', label: '評価', symbol: 'seriesRating', align: 'center' },
     { index: 4, key: 'seriesName', label: 'シリーズ', symbol: 'seriesName', align: 'left', dblclick: handleSeriesDblClick },
     { index: 5, key: 'genre', label: 'ジャンル', symbol: 'genre', align: 'left', dblclick: handleGenreDblClick },
     { index: 6, key: null, label: '保存', symbol: 'save', align: 'center', isCheckbox: true },
-    { index: 7, key: 'tid', label: 'TID', symbol: 'tid', align: 'left', dblclick: handleTidDblClick },
-    { index: 8, key: 'titleKana', label: 'T音', symbol: 'titleKana', align: 'left' },
-    { index: 9, key: 'titleDate', label: '放映年月', symbol: 'titleDate', align: 'left' },
-    { index: 10, key: 'titleRating', label: 'T評価', symbol: 'titleRating', align: 'left' },
+    { index: 7, key: 'tid', label: 'TID', symbol: 'tid', align: 'center', dblclick: handleTidDblClick },
+    { index: 8, key: 'titleKana', label: 'T音', symbol: 'titleKana', align: 'center' },
+    { index: 9, key: 'titleDate', label: '放映年月', symbol: 'titleDate', align: 'center' },
+    { index: 10, key: 'titleRating', label: 'T評価', symbol: 'titleRating', align: 'center' },
     { index: 11, key: 'titleName', label: 'タイトル', symbol: 'titleName', align: 'left', dblclick: handleTitleDblClick },
     { index: 12, key: 'episodeCount', label: '話数', symbol: 'episodeCount', align: 'center', dblclick: handleNotepadDblClick },
     { index: 13, key: 'viewCount', label: '視聴', symbol: 'viewCount', align: 'center', dblclick: handleResetViewCount },
@@ -88,6 +88,7 @@ const SORT_CONFIG = [
     { key: 'seriesPeriod', defaultVal: '' },
     { key: 'seriesName', defaultVal: '' },
     { key: 'titleDate', defaultVal: '' },
+    { key: 'titleKana', defaultVal: '' },
     { key: 'titleName', defaultVal: '' }
 ];
 
