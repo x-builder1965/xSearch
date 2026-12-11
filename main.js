@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.03.0';
+// version   = 'Ver2.04.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -942,7 +942,7 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 existingMap.set(item.filePath, item);
             });
 
-            // --- ★「保存」がON設定のタイトルのキャッシュ削除ロジック ---
+            // 「選択」がON設定のタイトルのキャッシュ削除ロジック
             try {
                 const storedSyobocalData = store.get('syoboiAPI_data') || { titles: {} };
                 const storedAniListData = store.get('anilistAPI_data') || { genres: {} };
@@ -950,8 +950,8 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 let isStoreUpdated = false;
 
                 existingItems.forEach(item => {
-                    if (item.isSave) {
-                        // 保存がONのタイトルのキャッシュを削除
+                    if (item.isSelect) {
+                        // 選択がONのタイトルのキャッシュを削除
                         if (item.tid && storedSyobocalData.titles && storedSyobocalData.titles[item.tid]) {
                             delete storedSyobocalData.titles[item.tid];
                             isStoreUpdated = true;
@@ -984,12 +984,12 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 const genresMap = {};
                 
                 existingItems.forEach(item => {
-                    if (item.tid && item.tid !== '-' && item.titleName && !item.isSave) {
+                    if (item.tid && item.tid !== '-' && item.titleName && !item.isSelect) {
                         titlesMap[item.tid] = {
                             Title: item.titleName
                         };
                     }
-                    if (item.seriesName && item.genre && item.genre !== '-' && !item.isSave) {
+                    if (item.seriesName && item.genre && item.genre !== '-' && !item.isSelect) {
                        genresMap[item.seriesName] = item.genre;
                     }
                 });
@@ -1087,7 +1087,7 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
 
             let seriesName = removePrefix(rawFolderName);
 
-            const isForced = cachedItem && cachedItem.isSave;
+            const isForced = cachedItem && cachedItem.isSelect;
 
             let genre = isForced ? null : (cachedItem ? cachedItem.genre : null);
             let tid = isForced ? null : (cachedItem ? cachedItem.tid : null);
@@ -1167,7 +1167,7 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                     titleName: parsedTitle.titleName,
                     episodeCount,
                     playlistStatus,
-                    isSave: cachedItem ? cachedItem.isSave : false,
+                    isSelect: cachedItem ? cachedItem.isSelect : false,
                     viewCount: (cachedItem && typeof cachedItem.viewCount === 'number') ? cachedItem.viewCount : 0,
                     isUpdated
                 };
@@ -1343,7 +1343,7 @@ function normalizeString(str) {
 // プレイリスト統合保存 IPC ハンドラー
 ipcMain.handle('save-playlist', async (event, items) => {
     try {
-        const saveTargets = items.filter(item => item.isSave);
+        const saveTargets = items.filter(item => item.isSelect);
         if (saveTargets.length === 0) {
             return { success: false, message: '保存対象が選択されていません。' };
         }

@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.03.0';
+// version   = 'Ver2.04.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -26,13 +26,12 @@ const BASE_PROMPT = `
 const fieldMappings = {
     '[全]': 'all',
     '[分類]': 'category',
-    '[S50音]': 'seriesKana',
     '[S音]': 'seriesKana',
     '[放映期間]': 'seriesPeriod',
     '[S評価]': 'seriesRating',
     '[シリーズ]': 'seriesName',
     '[ジャンル]': 'genre',
-    '[保存]': 'isSave',
+    '[選択]': 'isSelect',
     '[TID]': 'tid',
     '[T音]': 'titleKana',
     '[放映年月]': 'titleDate',
@@ -53,7 +52,7 @@ const thSymbols = [
     '[S評価]', 
     '[シリーズ]', 
     '[ジャンル]', 
-    '[保存]',
+    '[選択]',
     '[TID]', 
     '[T音]', 
     '[放映年月]', 
@@ -71,7 +70,7 @@ const TABLE_COLUMNS = [
     { index: 3, key: 'seriesRating', label: '評価', symbol: 'seriesRating', align: 'center' },
     { index: 4, key: 'seriesName', label: 'シリーズ', symbol: 'seriesName', align: 'left', dblclick: handleSeriesDblClick },
     { index: 5, key: 'genre', label: 'ジャンル', symbol: 'genre', align: 'left', dblclick: handleGenreDblClick },
-    { index: 6, key: null, label: '保存', symbol: 'save', align: 'center', isCheckbox: true },
+    { index: 6, key: null, label: '選択', symbol: 'select', align: 'center', isCheckbox: true },
     { index: 7, key: 'tid', label: 'TID', symbol: 'tid', align: 'center', dblclick: handleTidDblClick },
     { index: 8, key: 'titleKana', label: 'T音', symbol: 'titleKana', align: 'center' },
     { index: 9, key: 'titleDate', label: '放映年月', symbol: 'titleDate', align: 'center' },
@@ -128,7 +127,7 @@ let startTime = null;           // 処理開始時刻
 let recentFileTimes = [];       // 直近の処理時間を保持する配列
 let lastItemTime = null;        // 前回のアイテム受信時刻
 let activePopupMenu = null;     // アクティブなポップアップメニュー要素の保持
-let hasForceSaveItems = false;  // 「保存」がON設定のアイテムが含まれているか判定
+let hasForceSelectItems = false;  // 「選択」がON設定のアイテムが含まれているか判定
 let filterTimer = null;         // タイマーIDを保持する変数
 let filterRequestId = 0;
 const geminiAnimeTitleCache = new Map();
@@ -188,7 +187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ESCキー押下によるキャンセル処理のリスナー登録
     registerWindowKeydown();
      // リストヘッダーの全選択 / 全解除の変更イベントのリスナー登録
-    registerSelectAllSaveChange();
+    registerSelectAllSelectChange();
     // メニュー外のクリック（左右クリック）でメニューを閉じる
     registerDocumentMousedown();
     // リアルタイムフィルタリングベントのリスナー登録
@@ -494,8 +493,8 @@ function getFilterValue(symbol, rawValue, item) {
             }
         }
     }
-    if (symbol === '[保存]') {
-        return item.isSave ? 'ON' : 'OFF';
+    if (symbol === '[選択]') {
+        return item.isSelect ? 'ON' : 'OFF';
     }
     if (symbol === '[視聴]') {
         return item.viewCount ?? 0;
@@ -593,7 +592,7 @@ function renderTable() {
                 e.stopPropagation();
                 closePopupMenu();
                 if (col.symbol) {
-                    const filterSymbol = col.isCheckbox ? '[保存]' : fieldSymbols[col.symbol] || col.symbol;
+                    const filterSymbol = col.isCheckbox ? '[選択]' : fieldSymbols[col.symbol] || col.symbol;
                     const val = getFilterValue(filterSymbol, textVal, item);
                     insertFilterItem(filterSymbol, val);
                 }
@@ -603,11 +602,11 @@ function renderTable() {
             if (col.isCheckbox) {
                 const checkbox = document.createElement('input');
                 checkbox.type = 'checkbox';
-                checkbox.className = 'save-checkbox';
-                checkbox.checked = item.isSave ?? false;
+                checkbox.className = 'select-checkbox';
+                checkbox.checked = item.isSelect ?? false;
                 checkbox.dataset.index = index;
                 checkbox.addEventListener('change', (e) => {
-                    item.isSave = e.target.checked;
+                    item.isSelect = e.target.checked;
                     saveToLocalStorage();
                     updateSelectAllCheckbox();
                 });
@@ -1080,7 +1079,7 @@ function registerWindowApiProgress() {
         if (!startTime) {
             startTime = now;
         }
-        showProgress(progress.current, progress.total, progress.message, now, hasForceSaveItems);
+        showProgress(progress.current, progress.total, progress.message, now, hasForceSelectItems);
     });
 
     // ★ サーバー制限時のトースト通知を受け取るリスナーを追加
@@ -1178,8 +1177,8 @@ function registerFastSearchBtnClick() {
 
         appState.isProcessing = true; // 処理開始
 
-        // 「保存」がON設定のアイテムが含まれているか確認
-        hasForceSaveItems = appState.rawItems.some(item => item.isSave);
+        // 「選択」がON設定のアイテムが含まれているか確認
+        hasForceSelectItems = appState.rawItems.some(item => item.isSelect);
 
         // ★【重要】クリアする前に、キャッシュ照合用の既存アイテムデータを待避しておく
         const existingItems = [...appState.rawItems]; // または appState.items
@@ -1191,13 +1190,13 @@ function registerFastSearchBtnClick() {
 
         // 進捗バーの色変更・テキストの制御用のフラグやスタイルを適用
         const progressBar = document.getElementById('progress-bar');
-        if (hasForceSaveItems) {
+        if (hasForceSelectItems) {
             progressBar.style.backgroundColor = '#d93838'; // 赤色
         } else {
             progressBar.style.backgroundColor = ''; // デフォルト（変数依存）
         }
 
-        showProgress(0, 100, hasForceSaveItems ? '【強制検索中】 高速チェック中...' : '高速チェック中...', null, hasForceSaveItems);
+        showProgress(0, 100, hasForceSelectItems ? '【強制検索中】 高速チェック中...' : '高速チェック中...', null, hasForceSelectItems);
 
         let isCanceled = false; // キャンセル判定用フラグ
         try {
@@ -1243,8 +1242,8 @@ function registerFastSearchBtnClick() {
 // 💾まとめて保存ボタンイベントのリスナー登録
 function registerSaveBtnClick() {
     document.getElementById('save-btn')?.addEventListener('click', async () => {
-        // 1. 保存対象（isSave === true）が存在するか事前チェック
-        const hasSaveTarget = appState.items.some(item => item.isSave);
+        // 1. 保存対象（isSelect === true）が存在するか事前チェック
+        const hasSaveTarget = appState.items.some(item => item.isSelect);
         if (!hasSaveTarget) {
             showToast('保存対象の項目にチェックを入れてください。', 'warning');
             return;
@@ -1264,7 +1263,7 @@ function registerSaveBtnClick() {
 // 📽️まとめて再生イベントのリスナー登録
 function registerPlayBtnClick() {
     document.getElementById('play-btn')?.addEventListener('click', async () => {
-        const selectedItems = appState.items.filter(item => item.isSave);
+        const selectedItems = appState.items.filter(item => item.isSelect);
         if (selectedItems.length === 0) {
             showToast('再生対象の項目にチェックを入れてください。', 'warning');
             return;
@@ -1453,17 +1452,17 @@ function registerWindowKeydown() {
 }
 
 // リストヘッダーの全選択 / 全解除の変更イベントのリスナー登録
-function registerSelectAllSaveChange() {
-    document.getElementById('select-all-save')?.addEventListener('change', (e) => {
+function registerSelectAllSelectChange() {
+    document.getElementById('select-all-select')?.addEventListener('change', (e) => {
         const isChecked = e.target.checked;
 
-        // 全項目の isSave 状態を更新
+        // 全項目の isSelect 状態を更新
         appState.items.forEach(item => {
-            item.isSave = isChecked;
+            item.isSelect = isChecked;
         });
         
         // 表示中のチェックボックス画面表示を一括更新
-        document.querySelectorAll('.save-checkbox').forEach(cb => {
+        document.querySelectorAll('.select-checkbox').forEach(cb => {
             cb.checked = isChecked;
         });
 
@@ -1495,7 +1494,7 @@ function registerFilterInputInput() {
             clearTimeout(filterTimer);
         }
         filterTimer = setTimeout(() => {
-            applyFilter(true);
+            applyFilter();
         }, 3000); // 3秒（3000ミリ秒）
     });
 }
@@ -1511,7 +1510,7 @@ function registerFilterInputKeydown() {
                 clearTimeout(filterTimer);
                 filterTimer = null;
             }
-            applyFilter(true);
+            applyFilter();
             return;
         }
 
@@ -1597,7 +1596,7 @@ function registerFilterClearBtnClick() {
     const filterInput = document.getElementById('filter-input');
     clearBtn.addEventListener('click', () => {
         filterInput.value = '';
-        applyFilter(true);
+        applyFilter();
     });
 }
 
@@ -1609,7 +1608,7 @@ function registerFilterAiBtnClick() {
     modelSelect.addEventListener('change', () => {
         localStorage.setItem(GEMINI_MODEL_STORAGE_KEY, modelSelect.value);
         if (/\[AI\]/.test(filterInput.value)) {
-            applyFilter(true);
+            applyFilter();
         }
     });
     aiBtn.addEventListener('click', () => {
@@ -1912,14 +1911,14 @@ function renderSeriesTree() {
 
 function setSeriesTreeFilter(category, kana, seriesName) {
     const conditions = [`[分類] ${category}`];
-    if (kana) conditions.push(`[S50音] ${kana}`);
+    if (kana) conditions.push(`[S音] ${kana}`);
     if (seriesName) conditions.push(`[シリーズ] ${seriesName}`);
 
     const filterInput = document.getElementById('filter-input');
     filterInput.value = conditions.join(' ');
     filterInput.focus();
     filterInput.setSelectionRange(filterInput.value.length, filterInput.value.length);
-    applyFilter(true);
+    applyFilter();
 }
 
 function getSeriesTreeKeys() {
@@ -2075,7 +2074,7 @@ function registerViewToggleEvents() {
 
 // 🔲共通ヘルパー処理🔲
 // 進捗バー表示（完了予定日時の計算を含む）
-function showProgress(current, total, message, now, isForceSave = false) {
+function showProgress(current, total, message, now, isForceSelect = false) {
     const container = document.getElementById('progress-container');
     const bar = document.getElementById('progress-bar');
     const text = document.getElementById('progress-text');
@@ -2120,7 +2119,7 @@ function showProgress(current, total, message, now, isForceSave = false) {
         etaString = `完了予定：${month}/${day} ${hours}:${minutes}`;
     }
 
-    const forcePrefix = isForceSave ? '【強制検索中】' : '';
+    const forcePrefix = isForceSelect ? '【強制検索中】' : '';
     text.textContent = `${percent}% ( ${current} / ${total} )　${etaString}　${forcePrefix}`;
     status.textContent = message;
 }
@@ -2256,7 +2255,7 @@ function showToast(message, type = 'info', displayTime = 6000) {
 
 // 全選択チェックボックスの状態を同期・更新するヘルパー関数
 function updateSelectAllCheckbox() {
-    const selectAllCb = document.getElementById('select-all-save');
+    const selectAllCb = document.getElementById('select-all-select');
     if (!selectAllCb) return;
 
     if (appState.items.length === 0) {
@@ -2265,8 +2264,8 @@ function updateSelectAllCheckbox() {
         return;
     }
 
-    const allChecked = appState.items.every(item => item.isSave);
-    const someChecked = appState.items.some(item => item.isSave);
+    const allChecked = appState.items.every(item => item.isSelect);
+    const someChecked = appState.items.some(item => item.isSelect);
 
     selectAllCb.checked = allChecked;
     // 一部だけチェックされている場合は半透明（indeterminate）にすると直感的です
@@ -2562,11 +2561,11 @@ function evaluateSingleCondition(item, internalField, expr) {
         val = expr.slice(1);
     }
 
-    if (internalField === 'isSave') {
+    if (internalField === 'isSelect') {
         const upperVal = val.toUpperCase();
         if (upperVal === 'ON' || upperVal === 'OFF') {
             const expectedBool = (upperVal === 'ON');
-            const actualBool = Boolean(item.isSave);
+            const actualBool = Boolean(item.isSelect);
             return op === '!' ? (actualBool !== expectedBool) : (actualBool === expectedBool);
         }
         return false;
@@ -2672,8 +2671,7 @@ function splitByOr(query) {
 }
 
 // リアルタイムフィルタリングと件数表示の更新
-async function applyFilter(isMessage = false) {
-    hideToast(); // 既存のトーストを消す
+async function applyFilter(isMessage = true) {
     const requestId = ++filterRequestId;
     const inputElem = document.getElementById('filter-input');
     const query = inputElem.value;
@@ -2685,7 +2683,10 @@ async function applyFilter(isMessage = false) {
     }
 
     if (query !== '' && isMessage) {
+        hideToast(); // 既存のトーストを消す
         showToast('フィルタを実行中...','info', 60000);
+        // メッセージ表示のため250ms待機（短すぎるとトーストが表示されない場合がある）
+        await new Promise(resolve => setTimeout(resolve, 250));
     }
 
     // 全データ（appState.rawItems または元のリスト）からフィルタリング
@@ -2838,7 +2839,7 @@ function getHeaderMenuItems(symbol) {
                 { label: "スリラー, ",         value: "スリラー, " },
             ];
         }
-        case '[保存]': {
+        case '[選択]': {
             return [
                 { label: "ON, ",  value: "ON, " }, 
                 { label: "OFF, ", value: "OFF, " },

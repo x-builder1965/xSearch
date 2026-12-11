@@ -1,6 +1,6 @@
 {
     "name": "xsearch",
-    "version": "2.03.0",
+    "version": "2.04.0",
     "description": "xSearch playlist search tool",
     "main": "main.js",
     "author": "x-builder",
