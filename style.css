@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver2.01.0';
+ * version   = 'Ver2.07.0';
  * --------------------------------------------------------------------- */
 /* 🔲カラー設定🔲 */
 /* ダークモード（デフォルト） */
@@ -652,6 +652,42 @@ th {
 }
 .menu-item:hover {
     background: rgba(255, 255, 255, 0.1);
+}
+
+.external-app-menu {
+    min-width: 220px;
+    font-family: inherit;
+    white-space: normal;
+}
+.external-app-menu-item {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 2px 6px;
+}
+.external-app-menu-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+.external-app-check {
+    width: 24px;
+    flex: 0 0 24px;
+    text-align: center;
+}
+.external-app-label,
+.external-app-clear {
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+}
+.external-app-label {
+    flex: 1;
+    padding: 6px 4px;
+    text-align: left;
+}
+.external-app-clear {
+    flex: 0 0 28px;
+    padding: 6px 4px;
 }
 
 /* ジャンル編集ポップアップ */

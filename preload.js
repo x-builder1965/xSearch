@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver1.60.1';
+// version   = 'Ver2.07.0';
 // ---------------------------------------------------------------------
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('api', {
     savePlaylist: (items) => ipcRenderer.invoke('save-playlist', items),
     exportSettings: (data) => ipcRenderer.invoke('export-settings', data),
     importSettings: () => ipcRenderer.invoke('import-settings'),
-    selectPlayerApp: () => ipcRenderer.invoke('dialog:selectPlayerApp'),
+    selectPlayerApp: (appType) => ipcRenderer.invoke('dialog:selectPlayerApp', appType),
     openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternalUrl', url),
     launchPlayer: (data) => ipcRenderer.invoke('app:launchPlayer', data),
     playSelectedPlaylists: (data) => ipcRenderer.invoke('app:playSelectedPlaylists', data),

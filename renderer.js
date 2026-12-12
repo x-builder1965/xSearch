@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.06.0';
+// version   = 'Ver2.07.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -103,6 +103,7 @@ let appState = {                    // localStorage管理情報
     theme: 'dark',                  // テーマ管理
     isProcessing: false,            // 処理中フラグ
     playerAppPath: '',              // プレイヤーアプリのパス
+    textAppPath: '',                // テキストアプリのパス
     dashSelectedCategory: '全て',   // ダッシュボード：選択分類
     dashPeriodUnit: 'monthly',      // ダッシュボード：選択期間単位
     dashGraphShape: 'bar',          // ダッシュボード：選択グラフ形状
@@ -375,13 +376,17 @@ function loadFromLocalStorage() {
             }
 
             const savedPath = localStorage.getItem('playerAppPath');
+            const savedTextPath = localStorage.getItem('textAppPath');
             const btn = document.getElementById('player-config-btn');
             if (savedPath) {
                 appState.playerAppPath = savedPath;
-                if (btn) btn.style.backgroundColor = 'red';
             } else {
                 appState.playerAppPath = '';
-                if (btn) btn.style.backgroundColor = '';
+            }
+            if (savedTextPath) {
+                appState.textAppPath = savedTextPath;
+            } else {
+                appState.textAppPath = '';
             }
 
             if (typeof selectedCategory !== 'undefined') {
@@ -699,8 +704,8 @@ async function handleNotepadDblClick(item) {
         showToast('プレイリストのパスが見つかりません', 'error');
         return;
     }
-    const notepadPath = 'C:\\WINDOWS\\notepad.exe';
-    const result = await window.api.launchPlayer({ appPath: notepadPath, targetPath });
+    const textAppPath = appState.textAppPath || 'C:\\WINDOWS\\notepad.exe';
+    const result = await window.api.launchPlayer({ appPath: textAppPath, targetPath });
     if (result && !result.success && result.error) showToast(result.error, 'error');
 }
 
@@ -1329,26 +1334,72 @@ function incrementViewCounts(items) {
     }
 }
 
-// ⚙️ボタンクリックベントのリスナー登録
+// ⚙️外部アプリ設定ボタンクリックベントのリスナー登録
 function registerPlayerConfigBtnClick() {
-    document.getElementById('player-config-btn').addEventListener('click', async () => {
-        // メインプロセス経由でファイル選択ダイアログを表示する例
-        const filePath = await window.api.selectPlayerApp();
-    
-        if (filePath) {
-            // 「開く」選択時
-            appState.playerAppPath = filePath;
-            localStorage.setItem('playerAppPath', filePath);
-            document.getElementById('player-config-btn').style.backgroundColor = 'red';
-            showToast('プレイヤーアプリを設定しました');
-        } else {
-            // 「キャンセル」選択時、または未選択の場合のクリア処理
-            // ※必要に応じて「解除しますか？」の確認などを挟んでも良いですが、要件に合わせてシンプルにクリア実装
-            appState.playerAppPath = '';
-            localStorage.removeItem('playerAppPath');
-            document.getElementById('player-config-btn').style.backgroundColor = '';
-            showToast('プレイヤーアプリの設定をクリアしました');
-        }
+    const button = document.getElementById('player-config-btn');
+    if (!button) return;
+
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        closePopupMenu();
+
+        const menu = document.createElement('div');
+        menu.className = 'menu-style external-app-menu';
+
+        const appTypes = [
+            { key: 'player', label: 'プレイヤーアプリ', stateKey: 'playerAppPath', storageKey: 'playerAppPath' },
+            { key: 'text', label: 'テキストアプリ', stateKey: 'textAppPath', storageKey: 'textAppPath' }
+        ];
+
+        appTypes.forEach((appType) => {
+            const row = document.createElement('div');
+            row.className = 'external-app-menu-item';
+
+            const check = document.createElement('span');
+            check.className = 'external-app-check';
+            check.textContent = appState[appType.stateKey] ? '✅' : '';
+
+            const label = document.createElement('button');
+            label.type = 'button';
+            label.className = 'external-app-label';
+            label.textContent = appType.label;
+            label.addEventListener('click', async () => {
+                const filePath = await window.api.selectPlayerApp(appType.key);
+                if (!filePath) return;
+
+                appState[appType.stateKey] = filePath;
+                localStorage.setItem(appType.storageKey, filePath);
+                check.textContent = '✅';
+                showToast(`${appType.label}を設定しました`);
+            });
+
+            const clear = document.createElement('button');
+            clear.type = 'button';
+            clear.className = 'external-app-clear';
+            clear.textContent = '🗑️';
+            clear.title = `${appType.label}の設定をクリア`;
+            clear.addEventListener('click', (clearEvent) => {
+                clearEvent.stopPropagation();
+                appState[appType.stateKey] = '';
+                localStorage.removeItem(appType.storageKey);
+                check.textContent = '';
+                showToast(`${appType.label}の設定をクリアしました`);
+            });
+
+            row.appendChild(check);
+            row.appendChild(label);
+            row.appendChild(clear);
+            menu.appendChild(row);
+        });
+
+        document.body.appendChild(menu);
+        activePopupMenu = menu;
+
+        const rect = button.getBoundingClientRect();
+        const x = Math.min(rect.left, window.innerWidth - menu.offsetWidth - 10);
+        const y = Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 10);
+        menu.style.left = `${Math.max(10, x)}px`;
+        menu.style.top = `${Math.max(10, y)}px`;
     });
 }
 
