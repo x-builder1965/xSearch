@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.04.0';
+// version   = 'Ver2.06.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1075,17 +1075,20 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
             
             let category;
             let rawFolderName;
+            let folderName;
 
             if (pathSegments.length === 0) {
                 const rootFolderName = path.basename(rootDir);
                 category = removePrefix(rootFolderName);
                 rawFolderName = rootFolderName;
+                folderName = '-';
             } else {
                 category = pathSegments[0];
                 rawFolderName = path.basename(seriesInfo.folderPath);
+                folderName = pathSegments.length >= 3 ? pathSegments[pathSegments.length - 2] : '-';
             }
 
-            let seriesName = removePrefix(rawFolderName);
+            let seriesName = seriesInfo.seriesName;
 
             const isForced = cachedItem && cachedItem.isSelect;
 
@@ -1097,6 +1100,10 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                                      cachedItem.folderMtime === seriesInfo.folderMtime && 
                                      cachedItem.fileMtime === fileMtime &&
                                      cachedItem.category === category &&
+                                     cachedItem.folderName === folderName &&
+                                     cachedItem.seriesKana === seriesInfo.seriesKana &&
+                                     cachedItem.seriesPeriod === seriesInfo.seriesPeriod &&
+                                     cachedItem.seriesRating === seriesInfo.seriesRating &&
                                      cachedItem.seriesName === seriesName;
 
             const needsFetchGenre = isAnimePath && (!cachedItem || !genre || isForced);
@@ -1107,7 +1114,14 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
             let isUpdated = false;
 
             if (isMtimeUnchanged && !needsFetchGenre && !needsFetchTid && !needsCheckStatus) {
-                resultItem = cachedItem;
+                resultItem = {
+                    ...cachedItem,
+                    folderName,
+                    seriesKana: seriesInfo.seriesKana,
+                    seriesPeriod: seriesInfo.seriesPeriod,
+                    seriesRating: seriesInfo.seriesRating,
+                    seriesName
+                };
                 isUpdated = cachedItem.isUpdated || false;
             } else {
                 if (!isAnimePath) {
@@ -1144,6 +1158,10 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                         cachedItem.episodeCount !== episodeCount ||
                         cachedItem.titleName !== parsedTitle.titleName ||
                         cachedItem.seriesName !== seriesName ||
+                        cachedItem.folderName !== folderName ||
+                        cachedItem.seriesKana !== seriesInfo.seriesKana ||
+                        cachedItem.seriesPeriod !== seriesInfo.seriesPeriod ||
+                        cachedItem.seriesRating !== seriesInfo.seriesRating ||
                         cachedItem.category !== category
                     );
                 }
@@ -1151,6 +1169,7 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 resultItem = {
                     folderPath: seriesInfo.folderPath,
                     filePath,
+                    folderName,
                     folderMtime: seriesInfo.folderMtime,
                     fileMtime,
                     tid,

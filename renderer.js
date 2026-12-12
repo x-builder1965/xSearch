@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.05.0';
+// version   = 'Ver2.06.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -27,6 +27,7 @@ const fieldMappings = {
     '[全]': 'all',
     '[分類]': 'category',
     '[S音]': 'seriesKana',
+    '[フォルダ]': 'folderName',
     '[放映期間]': 'seriesPeriod',
     '[S評価]': 'seriesRating',
     '[シリーズ]': 'seriesName',
@@ -47,7 +48,8 @@ const fieldSymbols = Object.fromEntries(
 // thに対応する項目指定記号のマッピング（新しいテーブルの列順に対応）
 const thSymbols = [
     '[分類]',
-    '[S音]', 
+    '[S音]',
+    '[フォルダ]',
     '[放映期間]', 
     '[S評価]', 
     '[シリーズ]', 
@@ -66,24 +68,26 @@ const thSymbols = [
 const TABLE_COLUMNS = [
     { index: 0, key: 'category', label: '分類', symbol: 'category', align: 'left' },
     { index: 1, key: 'seriesKana', label: 'S音', symbol: 'seriesKana', align: 'center' },
-    { index: 2, key: 'seriesPeriod', label: '放映期間', symbol: 'seriesPeriod', align: 'center' },
-    { index: 3, key: 'seriesRating', label: '評価', symbol: 'seriesRating', align: 'center' },
-    { index: 4, key: 'seriesName', label: 'シリーズ', symbol: 'seriesName', align: 'left', dblclick: handleSeriesDblClick },
-    { index: 5, key: 'genre', label: 'ジャンル', symbol: 'genre', align: 'left', dblclick: handleGenreDblClick },
-    { index: 6, key: null, label: '選択', symbol: 'select', align: 'center', isCheckbox: true },
-    { index: 7, key: 'tid', label: 'TID', symbol: 'tid', align: 'center', dblclick: handleTidDblClick },
-    { index: 8, key: 'titleKana', label: 'T音', symbol: 'titleKana', align: 'center' },
-    { index: 9, key: 'titleDate', label: '放映年月', symbol: 'titleDate', align: 'center' },
-    { index: 10, key: 'titleRating', label: 'T評価', symbol: 'titleRating', align: 'center' },
-    { index: 11, key: 'titleName', label: 'タイトル', symbol: 'titleName', align: 'left', dblclick: handleTitleDblClick },
-    { index: 12, key: 'episodeCount', label: '話数', symbol: 'episodeCount', align: 'center', dblclick: handleNotepadDblClick },
-    { index: 13, key: 'viewCount', label: '視聴', symbol: 'viewCount', align: 'center', dblclick: handleResetViewCount },
-    { index: 14, key: 'playlistStatus', label: '状態', symbol: 'playlistStatus', align: 'center', dblclick: handleNotepadDblClick }
+    { index: 2, key: 'folderName', label: 'フォルダ', symbol: 'folderName', align: 'left', hidden: true },
+    { index: 3, key: 'seriesPeriod', label: '放映期間', symbol: 'seriesPeriod', align: 'center' },
+    { index: 4, key: 'seriesRating', label: '評価', symbol: 'seriesRating', align: 'center' },
+    { index: 5, key: 'seriesName', label: 'シリーズ', symbol: 'seriesName', align: 'left', dblclick: handleSeriesDblClick },
+    { index: 6, key: 'genre', label: 'ジャンル', symbol: 'genre', align: 'left', dblclick: handleGenreDblClick },
+    { index: 7, key: null, label: '選択', symbol: 'select', align: 'center', isCheckbox: true },
+    { index: 8, key: 'tid', label: 'TID', symbol: 'tid', align: 'center', dblclick: handleTidDblClick },
+    { index: 9, key: 'titleKana', label: 'T音', symbol: 'titleKana', align: 'center' },
+    { index: 10, key: 'titleDate', label: '放映年月', symbol: 'titleDate', align: 'center' },
+    { index: 11, key: 'titleRating', label: 'T評価', symbol: 'titleRating', align: 'center' },
+    { index: 12, key: 'titleName', label: 'タイトル', symbol: 'titleName', align: 'left', dblclick: handleTitleDblClick },
+    { index: 13, key: 'episodeCount', label: '話数', symbol: 'episodeCount', align: 'center', dblclick: handleNotepadDblClick },
+    { index: 14, key: 'viewCount', label: '視聴', symbol: 'viewCount', align: 'center', dblclick: handleResetViewCount },
+    { index: 15, key: 'playlistStatus', label: '状態', symbol: 'playlistStatus', align: 'center', dblclick: handleNotepadDblClick }
 ];
 // ソート定義（優先順位順）
 const SORT_CONFIG = [
     { key: 'category', defaultVal: '' },
     { key: 'seriesKana', defaultVal: '' },
+    { key: 'folderName', defaultVal: '' },
     { key: 'seriesPeriod', defaultVal: '' },
     { key: 'seriesName', defaultVal: '' },
     { key: 'titleDate', defaultVal: '' },
@@ -117,7 +121,8 @@ let appState = {                    // localStorage管理情報
     treeWidth: 240,                 // シリーズツリーの幅
     treeCollapsedAll: false,        // 全て折畳状態
     collapsedCategories: [],        // 個別に折畳中の分類
-    collapsedSeriesKanas: []        // 個別に折畳中の分類・50音
+    collapsedSeriesKanas: [],       // 個別に折畳中の分類・50音
+    collapsedFolders: []            // 個別に折畳中の分類・50音・フォルダ
 };
 let toastTimer = null;          // トースター表示タイマー
 let toastStartTime = 0;         // トースター表示開始時間
@@ -563,6 +568,7 @@ function renderTable() {
         TABLE_COLUMNS.forEach(col => {
             const td = document.createElement('td');
             td.style.textAlign = col.align;
+            if (col.hidden) td.className = 'hidden-table-column';
 
             let textVal = '';
             if (col.key === 'playlistStatus') {
@@ -1802,18 +1808,22 @@ function renderSeriesTree() {
     const sourceItems = appState.rawItems || appState.items || [];
     appState.collapsedCategories = Array.isArray(appState.collapsedCategories) ? appState.collapsedCategories : [];
     appState.collapsedSeriesKanas = Array.isArray(appState.collapsedSeriesKanas) ? appState.collapsedSeriesKanas : [];
+    appState.collapsedFolders = Array.isArray(appState.collapsedFolders) ? appState.collapsedFolders : [];
 
     sourceItems.forEach(item => {
         const category = String(item.category || '').trim();
         const kana = String(item.seriesKana || '').trim() || '-';
+        const folderName = String(item.folderName || '').trim() || '-';
         const seriesName = String(item.seriesName || '').trim();
         if (!category) return;
 
         if (!hierarchy.has(category)) hierarchy.set(category, new Map());
         const kanaMap = hierarchy.get(category);
         if (!kanaMap.has(kana)) kanaMap.set(kana, new Map());
+        const folderMap = kanaMap.get(kana);
+        if (!folderMap.has(folderName)) folderMap.set(folderName, new Map());
         if (seriesName) {
-            const seriesMap = kanaMap.get(kana);
+            const seriesMap = folderMap.get(folderName);
             const seriesPeriod = String(item.seriesPeriod || '').trim() || '-';
             const currentPeriod = seriesMap.get(seriesName);
             if (
@@ -1883,22 +1893,52 @@ function renderSeriesTree() {
             kanaGroup.appendChild(kanaRow);
 
             if (kanaExpanded) {
-                Array.from(kanaMap.get(kana)).sort(([nameA, periodA], [nameB, periodB]) => {
-                    const periodOrder = periodA === '-'
-                        ? (periodB === '-' ? 0 : 1)
-                        : (periodB === '-' ? -1 : periodA.localeCompare(periodB, 'ja'));
-                    return periodOrder || nameA.localeCompare(nameB, 'ja');
-                }).forEach(([seriesName]) => {
-                    const seriesRow = document.createElement('div');
-                    seriesRow.className = 'tree-row tree-row-series';
-                    const seriesButton = document.createElement('button');
-                    seriesButton.type = 'button';
-                    seriesButton.className = 'tree-node tree-series';
-                    seriesButton.textContent = seriesName;
-                    seriesButton.title = seriesName;
-                    seriesButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, seriesName));
-                    seriesRow.appendChild(seriesButton);
-                    kanaGroup.appendChild(seriesRow);
+                const folderMap = kanaMap.get(kana);
+                Array.from(folderMap.keys()).sort((a, b) => a.localeCompare(b, 'ja')).forEach(folderName => {
+                    const folderGroup = document.createElement('div');
+                    folderGroup.className = 'tree-group';
+                    const folderKey = `${category}\u0000${kana}\u0000${folderName}`;
+                    const folderExpanded = !appState.collapsedFolders.includes(folderKey);
+
+                    const folderRow = document.createElement('div');
+                    folderRow.className = 'tree-row tree-row-folder';
+                    const folderMark = document.createElement('button');
+                    folderMark.type = 'button';
+                    folderMark.className = 'tree-toggle-mark';
+                    folderMark.textContent = folderExpanded ? '🔽' : '▶️';
+                    folderMark.title = folderExpanded ? 'フォルダを折畳' : 'フォルダを展開';
+                    folderMark.addEventListener('click', () => toggleSeriesTreeFolder(category, kana, folderName));
+                    const folderButton = document.createElement('button');
+                    folderButton.type = 'button';
+                    folderButton.className = 'tree-node tree-folder';
+                    folderButton.textContent = folderName;
+                    folderButton.title = folderName;
+                    folderButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, folderName));
+                    folderRow.appendChild(folderMark);
+                    folderRow.appendChild(folderButton);
+                    folderGroup.appendChild(folderRow);
+
+                    if (folderExpanded) {
+                        Array.from(folderMap.get(folderName)).sort(([nameA, periodA], [nameB, periodB]) => {
+                            const periodOrder = periodA === '-'
+                                ? (periodB === '-' ? 0 : 1)
+                                : (periodB === '-' ? -1 : periodA.localeCompare(periodB, 'ja'));
+                            return periodOrder || nameA.localeCompare(nameB, 'ja');
+                        }).forEach(([seriesName]) => {
+                            const seriesRow = document.createElement('div');
+                            seriesRow.className = 'tree-row tree-row-series';
+                            const seriesButton = document.createElement('button');
+                            seriesButton.type = 'button';
+                            seriesButton.className = 'tree-node tree-series';
+                            seriesButton.textContent = seriesName;
+                            seriesButton.title = seriesName;
+                            seriesButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, folderName, seriesName));
+                            seriesRow.appendChild(seriesButton);
+                            folderGroup.appendChild(seriesRow);
+                        });
+                    }
+
+                    kanaGroup.appendChild(folderGroup);
                 });
             }
 
@@ -1909,9 +1949,10 @@ function renderSeriesTree() {
     });
 }
 
-function setSeriesTreeFilter(category, kana, seriesName) {
+function setSeriesTreeFilter(category, kana, folderName, seriesName) {
     const conditions = [`[分類] ${category}`];
     if (kana) conditions.push(`[S音] ${kana}`);
+    if (folderName) conditions.push(`[フォルダ] ${folderName}`);
     if (seriesName) conditions.push(`[シリーズ] ${seriesName}`);
 
     const filterInput = document.getElementById('filter-input');
@@ -1924,16 +1965,19 @@ function setSeriesTreeFilter(category, kana, seriesName) {
 function getSeriesTreeKeys() {
     const categories = new Set();
     const kanaKeys = new Set();
+    const folderKeys = new Set();
     const sourceItems = appState.rawItems || appState.items || [];
 
     sourceItems.forEach(item => {
         const category = String(item.category || '').trim();
         const kana = String(item.seriesKana || '').trim() || '-';
+        const folderName = String(item.folderName || '').trim() || '-';
         if (category) categories.add(category);
         if (category && kana) kanaKeys.add(`${category}\u0000${kana}`);
+        if (category && kana && folderName) folderKeys.add(`${category}\u0000${kana}\u0000${folderName}`);
     });
 
-    return { categories: Array.from(categories), kanaKeys: Array.from(kanaKeys) };
+    return { categories: Array.from(categories), kanaKeys: Array.from(kanaKeys), folderKeys: Array.from(folderKeys) };
 }
 
 function toggleSeriesTreeCategory(category) {
@@ -1968,11 +2012,24 @@ function toggleSeriesTreeKana(category, kana) {
     renderSeriesTree();
 }
 
+function toggleSeriesTreeFolder(category, kana, folderName) {
+    appState.collapsedFolders = Array.isArray(appState.collapsedFolders) ? appState.collapsedFolders : [];
+    const key = `${category}\u0000${kana}\u0000${folderName}`;
+    if (appState.collapsedFolders.includes(key)) {
+        appState.collapsedFolders = appState.collapsedFolders.filter(value => value !== key);
+    } else {
+        appState.collapsedFolders.push(key);
+    }
+    saveToLocalStorage();
+    renderSeriesTree();
+}
+
 function collapseAllSeriesTree() {
-    const { categories, kanaKeys } = getSeriesTreeKeys();
+    const { categories, kanaKeys, folderKeys } = getSeriesTreeKeys();
     appState.treeCollapsedAll = true;
     appState.collapsedCategories = categories;
     appState.collapsedSeriesKanas = kanaKeys;
+    appState.collapsedFolders = folderKeys;
     saveToLocalStorage();
     renderSeriesTree();
 }
@@ -1981,6 +2038,7 @@ function expandAllSeriesTree() {
     appState.treeCollapsedAll = false;
     appState.collapsedCategories = [];
     appState.collapsedSeriesKanas = [];
+    appState.collapsedFolders = [];
     saveToLocalStorage();
     renderSeriesTree();
 }

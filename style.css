@@ -493,8 +493,11 @@ button.secondary {
 .tree-row-kana {
     padding-left: 18px;
 }
-.tree-row-series {
+.tree-row-folder {
     padding-left: 34px;
+}
+.tree-row-series {
+    padding-left: 50px;
 }
 .tree-toggle-mark {
     flex: 0 0 auto;
@@ -597,19 +600,20 @@ th {
 /* 各列の幅定義（画面幅に応じて流動的に変化） */
 #playlist-table th:nth-child(1),  #playlist-table td:nth-child(1)  { width: 7%; }   /* 分類 */
 #playlist-table th:nth-child(2),  #playlist-table td:nth-child(2)  { width: 2.2%;  text-align: center; }  /* S50音 */
-#playlist-table th:nth-child(3),  #playlist-table td:nth-child(3)  { width: 7.8%;  text-align: center; }  /* S放映期間 */
-#playlist-table th:nth-child(4),  #playlist-table td:nth-child(4)  { width: 5.4%;  text-align: center; }  /* S評価 */
-#playlist-table td:nth-child(5) { width: auto; }                                    /* シリーズは自動拡大 */
-#playlist-table th:nth-child(6),  #playlist-table td:nth-child(6)  { width: 14%; }  /* ジャンル */
-#playlist-table th:nth-child(7),  #playlist-table td:nth-child(7)  { width: 2%;    text-align: center; }  /* 保存対象 */
-#playlist-table th:nth-child(8),  #playlist-table td:nth-child(8)  { width: 4%;    text-align: center; }  /* TID */
-#playlist-table th:nth-child(9),  #playlist-table td:nth-child(9)  { width: 2.2%;  text-align: center; }  /* T50音 */
-#playlist-table th:nth-child(10), #playlist-table td:nth-child(10) { width: 4.6%;  text-align: center; }  /* T放映年月 */
-#playlist-table th:nth-child(11), #playlist-table td:nth-child(11) { width: 5.4%;  text-align: center; }  /* T評価 */
-#playlist-table td:nth-child(12) { width: auto; }                                   /* タイトルは自動拡大 */
-#playlist-table th:nth-child(13), #playlist-table td:nth-child(13) { width: 3.6%;  text-align: center; }  /* 話数 */
-#playlist-table th:nth-child(14), #playlist-table td:nth-child(14) { width: 3%;    text-align: center; }  /* 視聴 */
-#playlist-table th:nth-child(15), #playlist-table td:nth-child(15) { width: 3%;    text-align: center; }  /* 状態 */
+#playlist-table th.hidden-table-column, #playlist-table td.hidden-table-column { display: none; }
+#playlist-table th:nth-child(4),  #playlist-table td:nth-child(4)  { width: 7.8%;  text-align: center; }  /* S放映期間 */
+#playlist-table th:nth-child(5),  #playlist-table td:nth-child(5)  { width: 5.4%;  text-align: center; }  /* S評価 */
+#playlist-table td:nth-child(6) { width: auto; }                                    /* シリーズは自動拡大 */
+#playlist-table th:nth-child(7),  #playlist-table td:nth-child(7)  { width: 14%; }  /* ジャンル */
+#playlist-table th:nth-child(8),  #playlist-table td:nth-child(8)  { width: 2%;    text-align: center; }  /* 保存対象 */
+#playlist-table th:nth-child(9),  #playlist-table td:nth-child(9)  { width: 4%;    text-align: center; }  /* TID */
+#playlist-table th:nth-child(10), #playlist-table td:nth-child(10) { width: 2.2%;  text-align: center; }  /* T50音 */
+#playlist-table th:nth-child(11), #playlist-table td:nth-child(11) { width: 4.6%;  text-align: center; }  /* T放映年月 */
+#playlist-table th:nth-child(12), #playlist-table td:nth-child(12) { width: 5.4%;  text-align: center; }  /* T評価 */
+#playlist-table td:nth-child(13) { width: auto; }                                   /* タイトルは自動拡大 */
+#playlist-table th:nth-child(14), #playlist-table td:nth-child(14) { width: 3.6%;  text-align: center; }  /* 話数 */
+#playlist-table th:nth-child(15), #playlist-table td:nth-child(15) { width: 3%;    text-align: center; }  /* 視聴 */
+#playlist-table th:nth-child(16), #playlist-table td:nth-child(16) { width: 3%;    text-align: center; }  /* 状態 */
 
 /* 見出しポップアップメニュー */
 .menu-style {
