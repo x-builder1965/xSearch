@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.09.0';
+// version   = 'Ver2.10.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1495,6 +1495,30 @@ ipcMain.handle('shell:openExternalUrl', async (event, url) => {
     //   インストールパスを指定して spawn で起動するカスタム処理に書き換えることも可能です。
 });
 
+const EXECUTABLE_EXTENSIONS = new Set(['.exe', '.com', '.bat', '.cmd', '.sh']);
+
+async function launchConfiguredApp(appPath, targetPath) {
+    if (!EXECUTABLE_EXTENSIONS.has(path.extname(appPath).toLowerCase())) {
+        const error = await shell.openPath(appPath);
+        if (error) {
+            throw new Error(error);
+        }
+        return;
+    }
+
+    const child = spawn(appPath, [targetPath], {
+        cwd: path.dirname(targetPath),
+        detached: true,
+        stdio: 'ignore'
+    });
+
+    await new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('spawn', resolve);
+    });
+    child.unref();
+}
+
 // 3. プレイヤーアプリの実行処理
 ipcMain.handle('app:launchPlayer', async (event, { appPath, targetPath }) => {
     try {
@@ -1512,15 +1536,8 @@ ipcMain.handle('app:launchPlayer', async (event, { appPath, targetPath }) => {
             return { success: false, error: `プレイリストファイルが存在しません: ${targetPath}` };
         }
 
-        // 3. プレイリストが存在する場合に外部プロセスを起動
-        const targetDir = path.dirname(targetPath);
-        const child = spawn(appPath, [targetPath], {
-            cwd: targetDir, // 念のためプレイリストのフォルダを作業ディレクトリに指定
-            detached: true,
-            stdio: 'ignore'
-        });
-        
-        child.unref();
+        // 実行ファイルには対象パスを渡し、それ以外は関連付けられたアプリで開く
+        await launchConfiguredApp(appPath, targetPath);
         return { success: true };
     } catch (error) {
         console.error('【エラー】プレイヤーアプリ起動に失敗:', error);
@@ -1554,17 +1571,7 @@ ipcMain.handle('app:playSelectedPlaylists', async (event, { appPath, filePaths }
         const targetPath = path.join(app.getPath('temp'), `xSearch-playback-${randomUUID()}.amppl`);
         await fs.writeFile(targetPath, uniqueLines.join('\n'), 'utf-8');
 
-        const child = spawn(appPath, [targetPath], {
-            cwd: path.dirname(targetPath),
-            detached: true,
-            stdio: 'ignore'
-        });
-
-        await new Promise((resolve, reject) => {
-            child.once('error', reject);
-            child.once('spawn', resolve);
-        });
-        child.unref();
+        await launchConfiguredApp(appPath, targetPath);
         return { success: true };
     } catch (error) {
         console.error('【エラー】選択プレイリストの再生に失敗:', error);
