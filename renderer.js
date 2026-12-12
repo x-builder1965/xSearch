@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.07.0';
+// version   = 'Ver2.08.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -103,7 +103,7 @@ let appState = {                    // localStorage管理情報
     theme: 'dark',                  // テーマ管理
     isProcessing: false,            // 処理中フラグ
     playerAppPath: '',              // プレイヤーアプリのパス
-    textAppPath: '',                // テキストアプリのパス
+    editAppPath: '',                // リスト編集アプリのパス
     dashSelectedCategory: '全て',   // ダッシュボード：選択分類
     dashPeriodUnit: 'monthly',      // ダッシュボード：選択期間単位
     dashGraphShape: 'bar',          // ダッシュボード：選択グラフ形状
@@ -376,17 +376,17 @@ function loadFromLocalStorage() {
             }
 
             const savedPath = localStorage.getItem('playerAppPath');
-            const savedTextPath = localStorage.getItem('textAppPath');
+            const savedEditPath = localStorage.getItem('editAppPath');
             const btn = document.getElementById('player-config-btn');
             if (savedPath) {
                 appState.playerAppPath = savedPath;
             } else {
                 appState.playerAppPath = '';
             }
-            if (savedTextPath) {
-                appState.textAppPath = savedTextPath;
+            if (savedEditPath) {
+                appState.editAppPath = savedEditPath;
             } else {
-                appState.textAppPath = '';
+                appState.editAppPath = '';
             }
 
             if (typeof selectedCategory !== 'undefined') {
@@ -704,8 +704,8 @@ async function handleNotepadDblClick(item) {
         showToast('プレイリストのパスが見つかりません', 'error');
         return;
     }
-    const textAppPath = appState.textAppPath || 'C:\\WINDOWS\\notepad.exe';
-    const result = await window.api.launchPlayer({ appPath: textAppPath, targetPath });
+    const editAppPath = appState.editAppPath || 'C:\\WINDOWS\\notepad.exe';
+    const result = await window.api.launchPlayer({ appPath: editAppPath, targetPath });
     if (result && !result.success && result.error) showToast(result.error, 'error');
 }
 
@@ -1348,7 +1348,7 @@ function registerPlayerConfigBtnClick() {
 
         const appTypes = [
             { key: 'player', label: 'プレイヤーアプリ', stateKey: 'playerAppPath', storageKey: 'playerAppPath' },
-            { key: 'text', label: 'テキストアプリ', stateKey: 'textAppPath', storageKey: 'textAppPath' }
+            { key: 'text', label: 'リスト編集アプリ', stateKey: 'editAppPath', storageKey: 'editAppPath' }
         ];
 
         appTypes.forEach((appType) => {

@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.07.0';
+// version   = 'Ver2.08.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1472,7 +1472,7 @@ ipcMain.handle('import-settings', async () => {
 ipcMain.handle('dialog:selectPlayerApp', async (event, appType) => {
     const isTextApp = appType === 'text';
     const result = await dialog.showOpenDialog({
-        title: isTextApp ? 'テキストアプリの選択' : 'プレイヤーアプリの選択',
+        title: isTextApp ? 'リスト編集アプリの選択' : 'プレイヤーアプリの選択',
         properties: ['openFile'],
         filters: [
             { name: 'Executables', extensions: ['exe', 'app', 'bat', 'sh'] },
