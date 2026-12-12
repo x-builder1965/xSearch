@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.08.0';
+// version   = 'Ver2.09.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -1908,7 +1908,11 @@ function renderSeriesTree() {
         categoryButton.className = 'tree-node tree-category';
         categoryButton.textContent = category;
         categoryButton.title = category;
-        categoryButton.addEventListener('click', () => setSeriesTreeFilter(category));
+        addSeriesTreeButtonListeners(
+            categoryButton,
+            () => setSeriesTreeFilter(category),
+            () => toggleSeriesTreeCategory(category)
+        );
         categoryRow.appendChild(categoryMark);
         categoryRow.appendChild(categoryButton);
         categoryGroup.appendChild(categoryRow);
@@ -1938,7 +1942,11 @@ function renderSeriesTree() {
             kanaButton.className = 'tree-node tree-kana';
             kanaButton.textContent = kana;
             kanaButton.title = kana;
-            kanaButton.addEventListener('click', () => setSeriesTreeFilter(category, kana));
+            addSeriesTreeButtonListeners(
+                kanaButton,
+                () => setSeriesTreeFilter(category, kana),
+                () => toggleSeriesTreeKana(category, kana)
+            );
             kanaRow.appendChild(kanaMark);
             kanaRow.appendChild(kanaButton);
             kanaGroup.appendChild(kanaRow);
@@ -1964,7 +1972,11 @@ function renderSeriesTree() {
                     folderButton.className = 'tree-node tree-folder';
                     folderButton.textContent = folderName;
                     folderButton.title = folderName;
-                    folderButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, folderName));
+                    addSeriesTreeButtonListeners(
+                        folderButton,
+                        () => setSeriesTreeFilter(category, kana, folderName),
+                        () => toggleSeriesTreeFolder(category, kana, folderName)
+                    );
                     folderRow.appendChild(folderMark);
                     folderRow.appendChild(folderButton);
                     folderGroup.appendChild(folderRow);
@@ -1983,7 +1995,11 @@ function renderSeriesTree() {
                             seriesButton.className = 'tree-node tree-series';
                             seriesButton.textContent = seriesName;
                             seriesButton.title = seriesName;
-                            seriesButton.addEventListener('click', () => setSeriesTreeFilter(category, kana, folderName, seriesName));
+                            addSeriesTreeButtonListeners(
+                                seriesButton,
+                                () => setSeriesTreeFilter(category, kana, folderName, seriesName),
+                                () => {}
+                            );
                             seriesRow.appendChild(seriesButton);
                             folderGroup.appendChild(seriesRow);
                         });
@@ -1997,6 +2013,32 @@ function renderSeriesTree() {
         });
 
         tree.appendChild(categoryGroup);
+    });
+}
+
+function addSeriesTreeButtonListeners(button, onClick, onDoubleClick) {
+    let clickTimer = null;
+
+    button.addEventListener('click', event => {
+        if (clickTimer) window.clearTimeout(clickTimer);
+
+        if (event.detail === 1) {
+            clickTimer = window.setTimeout(() => {
+                clickTimer = null;
+                onClick();
+            }, 250);
+        } else {
+            clickTimer = null;
+        }
+    });
+
+    button.addEventListener('dblclick', event => {
+        event.preventDefault();
+        if (clickTimer) {
+            window.clearTimeout(clickTimer);
+            clickTimer = null;
+        }
+        onDoubleClick();
     });
 }
 
