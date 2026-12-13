@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.11.0';
+// version   = 'Ver2.12.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -2960,6 +2960,7 @@ function getHeaderMenuItems(symbol) {
                 { label: "や, ゆ, よ, ら, り, ", value: "や, ゆ, よ, ら, り, " },
                 { label: "ら, り, る, れ, ろ, ", value: "ら, り, る, れ, ろ, " },
                 { label: "わ, を, ん, ",         value: "わ, を, ん, " },
+                { label: "＠, ",                  value: "＠, " },
             ];
         }
         case '[S評価]':

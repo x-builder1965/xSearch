@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.10.0';
+// version   = 'Ver2.12.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -785,7 +785,7 @@ function parseSeriesInfo(folderName) {
     let rating = '';
     const remainingParts = [];
 
-    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん]$/;
+    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/;
     const periodRegex = /^\d{6}～\d{6}$/;
     const ratingRegex = /^[★☆]{5}$/;
 
@@ -796,7 +796,7 @@ function parseSeriesInfo(folderName) {
         // 最後の要素以外をメタデータ候補として判定
         if (!isLast) {
             if (!kana && kanaRegex.test(part)) {
-                kana = part;
+                kana = part === '@' ? '＠' : part;
                 continue;
             }
             if (!period && periodRegex.test(part)) {
@@ -827,7 +827,7 @@ function parseTitleInfo(baseFileName) {
     let rating = '';
     const remainingParts = [];
 
-    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん]$/;
+    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/;
     // const dateRegex = /^\d{4}(?:00|0[1-9]|1[0-2])$/;
     const dateRegex = /^\d{6}$/;
     const ratingRegex = /^[★☆]{5}$/;
@@ -838,7 +838,7 @@ function parseTitleInfo(baseFileName) {
 
         if (!isLast) {
             if (!kana && kanaRegex.test(part)) {
-                kana = part;
+                kana = part === '@' ? '＠' : part;
                 continue;
             }
             if (!date && dateRegex.test(part)) {
