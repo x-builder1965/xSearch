@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.09.0';
+// version   = 'Ver2.11.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -1341,6 +1341,10 @@ function registerPlayerConfigBtnClick() {
 
     button.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (activePopupMenu?.classList.contains('external-app-menu')) {
+            closePopupMenu();
+            return;
+        }
         closePopupMenu();
 
         const menu = document.createElement('div');
@@ -1534,6 +1538,9 @@ function registerSelectAllSelectChange() {
 // メニュー外のクリック（左右クリック）でメニューを閉じる
 function registerDocumentMousedown() {
     document.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#player-config-btn')) {
+            return;
+        }
         if (activePopupMenu && !activePopupMenu.contains(e.target)) {
             closePopupMenu();
         }
