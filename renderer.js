@@ -122,8 +122,7 @@ let appState = {                    // localStorage管理情報
     treeWidth: 240,                 // シリーズツリーの幅
     treeCollapsedAll: false,        // 全て折畳状態
     collapsedCategories: [],        // 個別に折畳中の分類
-    collapsedSeriesKanas: [],       // 個別に折畳中の分類・50音
-    collapsedFolders: []            // 個別に折畳中の分類・50音・フォルダ
+    collapsedSeriesKanas: []        // 個別に折畳中の分類・50音
 };
 let toastTimer = null;          // トースター表示タイマー
 let toastStartTime = 0;         // トースター表示開始時間
@@ -1867,19 +1866,15 @@ function renderSeriesTree() {
     const sourceItems = appState.rawItems || appState.items || [];
     appState.collapsedCategories = Array.isArray(appState.collapsedCategories) ? appState.collapsedCategories : [];
     appState.collapsedSeriesKanas = Array.isArray(appState.collapsedSeriesKanas) ? appState.collapsedSeriesKanas : [];
-    appState.collapsedFolders = Array.isArray(appState.collapsedFolders) ? appState.collapsedFolders : [];
 
     sourceItems.forEach(item => {
         const category = String(item.category || '').trim();
         const kana = String(item.seriesKana || '').trim() || '-';
-        const folderName = String(item.folderName || '').trim() || '-';
         const seriesName = String(item.seriesName || '').trim();
         if (!category) return;
 
         if (!hierarchy.has(category)) hierarchy.set(category, new Map());
-        const folderMap = hierarchy.get(category);
-        if (!folderMap.has(folderName)) folderMap.set(folderName, new Map());
-        const kanaMap = folderMap.get(folderName);
+        const kanaMap = hierarchy.get(category);
         if (!kanaMap.has(kana)) kanaMap.set(kana, new Map());
         if (seriesName) {
             const seriesMap = kanaMap.get(kana);
@@ -1925,99 +1920,65 @@ function renderSeriesTree() {
         categoryRow.appendChild(categoryButton);
         categoryGroup.appendChild(categoryRow);
 
-        const folderMap = hierarchy.get(category);
+        const kanaMap = hierarchy.get(category);
         if (!categoryExpanded) {
             tree.appendChild(categoryGroup);
             return;
         }
 
-        Array.from(folderMap.keys()).sort((a, b) => a.localeCompare(b, 'ja')).forEach(folderName => {
-            const folderGroup = document.createElement('div');
-            folderGroup.className = 'tree-group';
-            const folderKey = `${category}\u0000${folderName}`;
-            const folderExpanded = !appState.collapsedFolders.includes(folderKey);
+        Array.from(kanaMap.keys()).sort((a, b) => a.localeCompare(b, 'ja')).forEach(kana => {
+            const kanaGroup = document.createElement('div');
+            kanaGroup.className = 'tree-group';
+            const kanaKey = `${category}\u0000${kana}`;
+            const kanaExpanded = !appState.collapsedSeriesKanas.includes(kanaKey);
 
-            const folderRow = document.createElement('div');
-            folderRow.className = 'tree-row tree-row-folder';
-            const folderMark = document.createElement('button');
-            folderMark.type = 'button';
-            folderMark.className = 'tree-toggle-mark';
-            folderMark.textContent = folderExpanded ? '🔽' : '▶️';
-            folderMark.title = folderExpanded ? 'フォルダを折畳' : 'フォルダを展開';
-            folderMark.addEventListener('click', () => toggleSeriesTreeFolder(category, folderName));
-            const folderButton = document.createElement('button');
-            folderButton.type = 'button';
-            folderButton.className = 'tree-node tree-folder';
-            folderButton.textContent = folderName;
-            folderButton.title = folderName;
+            const kanaRow = document.createElement('div');
+            kanaRow.className = 'tree-row tree-row-kana';
+            const kanaMark = document.createElement('button');
+            kanaMark.type = 'button';
+            kanaMark.className = 'tree-toggle-mark';
+            kanaMark.textContent = kanaExpanded ? '🔽' : '▶️';
+            kanaMark.title = kanaExpanded ? '50音を折畳' : '50音を展開';
+            kanaMark.addEventListener('click', () => toggleSeriesTreeKana(category, kana));
+            const kanaButton = document.createElement('button');
+            kanaButton.type = 'button';
+            kanaButton.className = 'tree-node tree-kana';
+            kanaButton.textContent = kana;
+            kanaButton.title = kana;
             addSeriesTreeButtonListeners(
-                folderButton,
-                () => setSeriesTreeFilter(category, null, folderName),
-                () => toggleSeriesTreeFolder(category, folderName)
+                kanaButton,
+                () => setSeriesTreeFilter(category, kana),
+                () => toggleSeriesTreeKana(category, kana)
             );
-            folderRow.appendChild(folderMark);
-            folderRow.appendChild(folderButton);
-            folderGroup.appendChild(folderRow);
+            kanaRow.appendChild(kanaMark);
+            kanaRow.appendChild(kanaButton);
+            kanaGroup.appendChild(kanaRow);
 
-            if (folderExpanded) {
-                const kanaMap = folderMap.get(folderName);
-                Array.from(kanaMap.keys()).sort((a, b) => a.localeCompare(b, 'ja')).forEach(kana => {
-                    const kanaGroup = document.createElement('div');
-                    kanaGroup.className = 'tree-group';
-                    const kanaKey = `${category}\u0000${folderName}\u0000${kana}`;
-                    const kanaExpanded = !appState.collapsedSeriesKanas.includes(kanaKey);
-
-                    const kanaRow = document.createElement('div');
-                    kanaRow.className = 'tree-row tree-row-kana';
-                    const kanaMark = document.createElement('button');
-                    kanaMark.type = 'button';
-                    kanaMark.className = 'tree-toggle-mark';
-                    kanaMark.textContent = kanaExpanded ? '🔽' : '▶️';
-                    kanaMark.title = kanaExpanded ? '50音を折畳' : '50音を展開';
-                    kanaMark.addEventListener('click', () => toggleSeriesTreeKana(category, folderName, kana));
-                    const kanaButton = document.createElement('button');
-                    kanaButton.type = 'button';
-                    kanaButton.className = 'tree-node tree-kana';
-                    kanaButton.textContent = kana;
-                    kanaButton.title = kana;
+            if (kanaExpanded) {
+                Array.from(kanaMap.get(kana)).sort(([nameA, periodA], [nameB, periodB]) => {
+                    const periodOrder = periodA === '-'
+                        ? (periodB === '-' ? 0 : 1)
+                        : (periodB === '-' ? -1 : periodA.localeCompare(periodB, 'ja'));
+                    return periodOrder || nameA.localeCompare(nameB, 'ja');
+                }).forEach(([seriesName]) => {
+                    const seriesRow = document.createElement('div');
+                    seriesRow.className = 'tree-row tree-row-series';
+                    const seriesButton = document.createElement('button');
+                    seriesButton.type = 'button';
+                    seriesButton.className = 'tree-node tree-series';
+                    seriesButton.textContent = seriesName;
+                    seriesButton.title = seriesName;
                     addSeriesTreeButtonListeners(
-                        kanaButton,
-                        () => setSeriesTreeFilter(category, kana, folderName),
-                        () => toggleSeriesTreeKana(category, folderName, kana)
+                        seriesButton,
+                        () => setSeriesTreeFilter(category, kana, seriesName),
+                        () => {}
                     );
-                    kanaRow.appendChild(kanaMark);
-                    kanaRow.appendChild(kanaButton);
-                    kanaGroup.appendChild(kanaRow);
-
-                    if (kanaExpanded) {
-                        Array.from(kanaMap.get(kana)).sort(([nameA, periodA], [nameB, periodB]) => {
-                            const periodOrder = periodA === '-'
-                                ? (periodB === '-' ? 0 : 1)
-                                : (periodB === '-' ? -1 : periodA.localeCompare(periodB, 'ja'));
-                            return periodOrder || nameA.localeCompare(nameB, 'ja');
-                        }).forEach(([seriesName]) => {
-                            const seriesRow = document.createElement('div');
-                            seriesRow.className = 'tree-row tree-row-series';
-                            const seriesButton = document.createElement('button');
-                            seriesButton.type = 'button';
-                            seriesButton.className = 'tree-node tree-series';
-                            seriesButton.textContent = seriesName;
-                            seriesButton.title = seriesName;
-                            addSeriesTreeButtonListeners(
-                                seriesButton,
-                                () => setSeriesTreeFilter(category, kana, folderName, seriesName),
-                                () => {}
-                            );
-                            seriesRow.appendChild(seriesButton);
-                            kanaGroup.appendChild(seriesRow);
-                        });
-                    }
-
-                    folderGroup.appendChild(kanaGroup);
+                    seriesRow.appendChild(seriesButton);
+                    kanaGroup.appendChild(seriesRow);
                 });
             }
 
-            categoryGroup.appendChild(folderGroup);
+            categoryGroup.appendChild(kanaGroup);
         });
 
         tree.appendChild(categoryGroup);
@@ -2050,10 +2011,9 @@ function addSeriesTreeButtonListeners(button, onClick, onDoubleClick) {
     });
 }
 
-function setSeriesTreeFilter(category, kana, folderName, seriesName) {
+function setSeriesTreeFilter(category, kana, seriesName) {
     const conditions = [`[分類] ${category}`];
     if (kana) conditions.push(`[S音] ${kana}`);
-    if (folderName) conditions.push(`[フォルダ] ${folderName}`);
     if (seriesName) conditions.push(`[シリーズ] ${seriesName}`);
 
     const filterInput = document.getElementById('filter-input');
@@ -2066,19 +2026,16 @@ function setSeriesTreeFilter(category, kana, folderName, seriesName) {
 function getSeriesTreeKeys() {
     const categories = new Set();
     const kanaKeys = new Set();
-    const folderKeys = new Set();
     const sourceItems = appState.rawItems || appState.items || [];
 
     sourceItems.forEach(item => {
         const category = String(item.category || '').trim();
         const kana = String(item.seriesKana || '').trim() || '-';
-        const folderName = String(item.folderName || '').trim() || '-';
         if (category) categories.add(category);
-        if (category && folderName) folderKeys.add(`${category}\u0000${folderName}`);
-        if (category && folderName && kana) kanaKeys.add(`${category}\u0000${folderName}\u0000${kana}`);
+        if (category && kana) kanaKeys.add(`${category}\u0000${kana}`);
     });
 
-    return { categories: Array.from(categories), kanaKeys: Array.from(kanaKeys), folderKeys: Array.from(folderKeys) };
+    return { categories: Array.from(categories), kanaKeys: Array.from(kanaKeys) };
 }
 
 function toggleSeriesTreeCategory(category) {
@@ -2101,9 +2058,9 @@ function toggleSeriesTreeCategory(category) {
     renderSeriesTree();
 }
 
-function toggleSeriesTreeKana(category, folderName, kana) {
+function toggleSeriesTreeKana(category, kana) {
     appState.collapsedSeriesKanas = Array.isArray(appState.collapsedSeriesKanas) ? appState.collapsedSeriesKanas : [];
-    const key = `${category}\u0000${folderName}\u0000${kana}`;
+    const key = `${category}\u0000${kana}`;
     if (appState.collapsedSeriesKanas.includes(key)) {
         appState.collapsedSeriesKanas = appState.collapsedSeriesKanas.filter(value => value !== key);
     } else {
@@ -2113,24 +2070,11 @@ function toggleSeriesTreeKana(category, folderName, kana) {
     renderSeriesTree();
 }
 
-function toggleSeriesTreeFolder(category, folderName) {
-    appState.collapsedFolders = Array.isArray(appState.collapsedFolders) ? appState.collapsedFolders : [];
-    const key = `${category}\u0000${folderName}`;
-    if (appState.collapsedFolders.includes(key)) {
-        appState.collapsedFolders = appState.collapsedFolders.filter(value => value !== key);
-    } else {
-        appState.collapsedFolders.push(key);
-    }
-    saveToLocalStorage();
-    renderSeriesTree();
-}
-
 function collapseAllSeriesTree() {
-    const { categories, kanaKeys, folderKeys } = getSeriesTreeKeys();
+    const { categories, kanaKeys } = getSeriesTreeKeys();
     appState.treeCollapsedAll = true;
     appState.collapsedCategories = categories;
     appState.collapsedSeriesKanas = kanaKeys;
-    appState.collapsedFolders = folderKeys;
     saveToLocalStorage();
     renderSeriesTree();
 }
@@ -2139,7 +2083,6 @@ function expandAllSeriesTree() {
     appState.treeCollapsedAll = false;
     appState.collapsedCategories = [];
     appState.collapsedSeriesKanas = [];
-    appState.collapsedFolders = [];
     saveToLocalStorage();
     renderSeriesTree();
 }
