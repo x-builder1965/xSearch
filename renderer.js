@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.13.0';
+// version   = 'Ver2.14.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -120,6 +120,7 @@ let appState = {                    // localStorage管理情報
     genreModalY: null,              // ジャンル編集モーダルのY座標（上からの位置）
     treeVisible: true,              // シリーズツリー表示状態
     treeWidth: 240,                 // シリーズツリーの幅
+    columnWidths: {},               // 手動変更したリスト列幅
     treeCollapsedAll: false,        // 全て折畳状態
     collapsedCategories: [],        // 個別に折畳中の分類
     collapsedSeriesKanas: []        // 個別に折畳中の分類・50音
@@ -219,6 +220,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerViewToggleEvents();
     // シリーズツリーの表示・リサイズ・選択イベントのリスナー登録
     registerSeriesTreeEvents();
+    // リストの対象列の幅変更・リセットイベントのリスナー登録
+    registerPlaylistColumnResize();
 
     // 起動時に一度フィルタ（または全件表示）を適用して件数を正しく表示させる
     applyFilter();
@@ -644,6 +647,7 @@ function renderTable() {
         tbody.appendChild(tr);
     });
 
+    if (playlistColumnDefaultWidths) applyPlaylistColumnWidths();
     updateSelectAllCheckbox();
 }
 
@@ -1664,6 +1668,101 @@ function registerFilterClearBtnClick() {
     });
 }
 
+const RESIZABLE_PLAYLIST_COLUMNS = [0, 5, 6, 12];
+const TREE_VISIBLE_COLUMN_WIDTH_FACTOR = 0.85;
+let playlistColumnDefaultWidths = null;
+
+function initializePlaylistColumnWidths() {
+    const table = document.getElementById('playlist-table');
+    if (!table || table.getBoundingClientRect().width === 0) return false;
+
+    const currentWidths = Array.from(table.querySelectorAll('thead th'), header =>
+        header.getBoundingClientRect().width
+    );
+    if (currentWidths.length !== TABLE_COLUMNS.length) return false;
+
+    const otherModeWidths = currentWidths.map((width, index) => {
+        if (!RESIZABLE_PLAYLIST_COLUMNS.includes(index)) return width;
+        return appState.treeVisible === false
+            ? width * TREE_VISIBLE_COLUMN_WIDTH_FACTOR
+            : width / TREE_VISIBLE_COLUMN_WIDTH_FACTOR;
+    });
+
+    playlistColumnDefaultWidths = appState.treeVisible === false
+        ? { treeHidden: currentWidths, treeVisible: otherModeWidths }
+        : { treeVisible: currentWidths, treeHidden: otherModeWidths };
+    return true;
+}
+
+function applyPlaylistColumnWidths() {
+    const table = document.getElementById('playlist-table');
+    if (!table) return;
+
+    if (!playlistColumnDefaultWidths && !initializePlaylistColumnWidths()) return;
+
+    const mode = appState.treeVisible === false ? 'treeHidden' : 'treeVisible';
+    const widths = playlistColumnDefaultWidths[mode].map((defaultWidth, index) => {
+        if (!RESIZABLE_PLAYLIST_COLUMNS.includes(index)) return defaultWidth;
+        const customWidth = Number(appState.columnWidths?.[index]);
+        return Number.isFinite(customWidth) && customWidth > 0 ? customWidth : defaultWidth;
+    });
+
+    widths.forEach((width, index) => {
+        table.querySelectorAll(`tr > :nth-child(${index + 1})`).forEach(cell => {
+            cell.style.width = `${width}px`;
+        });
+    });
+    table.style.width = `${widths.reduce((total, width) => total + width, 0)}px`;
+}
+
+function registerPlaylistColumnResize() {
+    const table = document.getElementById('playlist-table');
+    const resetButton = document.getElementById('column-width-reset-btn');
+    if (!table || !resetButton) return;
+
+    RESIZABLE_PLAYLIST_COLUMNS.forEach(index => {
+        const header = table.querySelector(`thead th:nth-child(${index + 1})`);
+        if (!header) return;
+
+        const handle = document.createElement('span');
+        handle.className = 'column-resizer';
+        handle.title = 'ドラッグして列幅を変更';
+        handle.setAttribute('aria-hidden', 'true');
+        handle.addEventListener('pointerdown', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            handle.setPointerCapture(event.pointerId);
+
+            const startX = event.clientX;
+            const startWidth = header.getBoundingClientRect().width;
+            const onMove = moveEvent => {
+                const width = Math.min(1200, Math.max(50, startWidth + moveEvent.clientX - startX));
+                appState.columnWidths = { ...appState.columnWidths, [index]: Math.round(width) };
+                applyPlaylistColumnWidths();
+            };
+            const onUp = () => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUp);
+                handle.removeEventListener('pointercancel', onUp);
+                saveToLocalStorage();
+            };
+
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onUp);
+            handle.addEventListener('pointercancel', onUp);
+        });
+        header.appendChild(handle);
+    });
+
+    resetButton.addEventListener('click', () => {
+        appState.columnWidths = {};
+        applyPlaylistColumnWidths();
+        saveToLocalStorage();
+    });
+
+    applyPlaylistColumnWidths();
+}
+
 // ✨（AI検索ボタン）クリックイベントのリスナー登録
 function registerFilterAiBtnClick() {
     const aiBtn = document.getElementById('filter-ai-btn');
@@ -1856,6 +1955,8 @@ function applySeriesTreeState() {
     const hidden = appState.treeVisible === false;
     panel.classList.toggle('hidden', hidden);
     resizer.classList.toggle('hidden', hidden);
+    document.getElementById('playlist-table')?.classList.toggle('tree-visible', !hidden);
+    applyPlaylistColumnWidths();
 }
 
 function renderSeriesTree() {
@@ -2163,6 +2264,7 @@ function registerViewToggleEvents() {
         dashBtn.classList.remove('active');
         dashContainer.style.display = 'none';
         listContainer.style.display = 'flex';
+        applyPlaylistColumnWidths();
         setTimeout(() => restoreCursorPosition(), 50);
         
         // 状態を保存してローカルストレージに書き込み
