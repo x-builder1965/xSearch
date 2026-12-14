@@ -387,7 +387,8 @@ button.secondary {
     border-color: var(--accent-color);
 }
 .filter-clear-btn,
-.filter-ai-btn {
+.filter-ai-btn,
+.column-width-reset-btn {
     background-color: var(--bg-color);
     color: var(--text-color);
     border: 1px solid var(--border-color);
@@ -398,7 +399,8 @@ button.secondary {
     transition: background-color 0.2s;
 }
 .filter-clear-btn:hover,
-.filter-ai-btn:hover {
+.filter-ai-btn:hover,
+.column-width-reset-btn:hover {
     background-color: var(--hover-color);
     border-color: var(--accent-color);
 }
@@ -427,11 +429,20 @@ button.secondary {
 #tree-toggle-btn,
 #tree-collapse-all-btn,
 #tree-expand-all-btn {
-    padding: 2px 8px;
-    line-height: 1.2;
     background-color: var(--bg-color);
     color: var(--text-color);
     border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-size: clamp(0.8rem, 0.9rem, 1rem);
+    transition: background-color 0.2s;
+}
+#tree-toggle-btn:hover,
+#tree-collapse-all-btn:hover,
+#tree-expand-all-btn:hover {
+    background-color: var(--hover-color);
+    border-color: var(--accent-color);
 }
 .list-panel-content {
     flex: 1;
