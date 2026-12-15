@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver2.14.0';
+ * version   = 'Ver2.15.0';
  * --------------------------------------------------------------------- */
 /* 🔲カラー設定🔲 */
 /* ダークモード（デフォルト） */
@@ -563,6 +563,9 @@ button.secondary {
 }
 .table-container::-webkit-scrollbar-thumb:hover {
     background: var(--scrollbar-thumb-hover);
+}
+.table-container::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
 }
 
 table {
