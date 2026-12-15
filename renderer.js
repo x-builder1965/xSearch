@@ -2266,6 +2266,7 @@ function registerSeriesTreeEvents() {
     toggleButton.addEventListener('click', () => {
         appState.treeVisible = appState.treeVisible === false;
         applySeriesTreeState();
+        requestAnimationFrame(() => fitPlaylistColumnsToContainer());
         saveToLocalStorage();
     });
 
@@ -2298,6 +2299,9 @@ function registerSeriesTreeEvents() {
 
     applySeriesTreeState();
     renderSeriesTree();
+    if (!appState.columnWidths || Object.keys(appState.columnWidths).length === 0) {
+        requestAnimationFrame(() => fitPlaylistColumnsToContainer());
+    }
 }
 
 // ダッシュボード切替のクリックイベントのリスナー登録
