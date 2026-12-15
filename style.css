@@ -388,7 +388,8 @@ button.secondary {
 }
 .filter-clear-btn,
 .filter-ai-btn,
-.column-width-reset-btn {
+.column-width-reset-btn,
+.column-width-fit-btn {
     background-color: var(--bg-color);
     color: var(--text-color);
     border: 1px solid var(--border-color);
@@ -400,7 +401,8 @@ button.secondary {
 }
 .filter-clear-btn:hover,
 .filter-ai-btn:hover,
-.column-width-reset-btn:hover {
+.column-width-reset-btn:hover,
+.column-width-fit-btn:hover {
     background-color: var(--hover-color);
     border-color: var(--accent-color);
 }
@@ -631,10 +633,6 @@ th {
 #playlist-table th:nth-child(14), #playlist-table td:nth-child(14) { width: 3.6%;  text-align: center; }  /* 話数 */
 #playlist-table th:nth-child(15), #playlist-table td:nth-child(15) { width: 3%;    text-align: center; }  /* 視聴 */
 #playlist-table th:nth-child(16), #playlist-table td:nth-child(16) { width: 3%;    text-align: center; }  /* 状態 */
-#playlist-table.tree-visible th:nth-child(1),  #playlist-table.tree-visible td:nth-child(1)  { width: 5.8%; }
-#playlist-table.tree-visible th:nth-child(6),  #playlist-table.tree-visible td:nth-child(6)  { width: 15%; }
-#playlist-table.tree-visible th:nth-child(7),  #playlist-table.tree-visible td:nth-child(7)  { width: 12%; }
-#playlist-table.tree-visible th:nth-child(13), #playlist-table.tree-visible td:nth-child(13) { width: 15.2%; }
 
 /* 見出しポップアップメニュー */
 .menu-style {

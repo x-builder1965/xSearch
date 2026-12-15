@@ -1669,28 +1669,62 @@ function registerFilterClearBtnClick() {
 }
 
 const RESIZABLE_PLAYLIST_COLUMNS = [0, 5, 6, 12];
-const TREE_VISIBLE_COLUMN_WIDTH_FACTOR = 0.85;
 let playlistColumnDefaultWidths = null;
+let playlistFixedColumnWidths = null;
+const PLAYLIST_DEFAULT_WIDTH_RATIOS = {
+    0: 0.07,
+    3: 0.078,
+    4: 0.054,
+    8: 0.04,
+    9: 0.022,
+    10: 0.046,
+    11: 0.054,
+    5: 0.179,
+    6: 0.14,
+    12: 0.179,
+    13: 0.036,
+    14: 0.03,
+    15: 0.03
+};
+const PLAYLIST_FIXED_WIDTH_RATIOS = {
+    2: 0.022,
+    3: 0.078,
+    4: 0.054,
+    7: 0.02,
+    8: 0.04,
+    9: 0.022,
+    10: 0.046,
+    11: 0.054,
+    13: 0.036,
+    14: 0.03,
+    15: 0.03
+};
 
 function initializePlaylistColumnWidths() {
     const table = document.getElementById('playlist-table');
     if (!table || table.getBoundingClientRect().width === 0) return false;
 
-    const currentWidths = Array.from(table.querySelectorAll('thead th'), header =>
-        header.getBoundingClientRect().width
-    );
-    if (currentWidths.length !== TABLE_COLUMNS.length) return false;
+    const container = table.closest('.table-container');
+    const panel = document.getElementById('series-tree-panel');
+    const resizer = document.getElementById('tree-resizer');
+    let hiddenContainerWidth = container?.getBoundingClientRect().width
+        || table.getBoundingClientRect().width;
+    if (appState.treeVisible !== false) {
+        hiddenContainerWidth += (panel?.getBoundingClientRect().width || 0)
+            + (resizer?.getBoundingClientRect().width || 0);
+    }
 
-    const otherModeWidths = currentWidths.map((width, index) => {
-        if (!RESIZABLE_PLAYLIST_COLUMNS.includes(index)) return width;
-        return appState.treeVisible === false
-            ? width * TREE_VISIBLE_COLUMN_WIDTH_FACTOR
-            : width / TREE_VISIBLE_COLUMN_WIDTH_FACTOR;
+    if (!Number.isFinite(hiddenContainerWidth) || hiddenContainerWidth <= 0) return false;
+
+    playlistFixedColumnWidths = Array.from({ length: TABLE_COLUMNS.length }, (_, index) => {
+        if (RESIZABLE_PLAYLIST_COLUMNS.includes(index)) return null;
+        const ratio = PLAYLIST_FIXED_WIDTH_RATIOS[index];
+        return ratio != null ? hiddenContainerWidth * ratio : 0;
     });
-
-    playlistColumnDefaultWidths = appState.treeVisible === false
-        ? { treeHidden: currentWidths, treeVisible: otherModeWidths }
-        : { treeVisible: currentWidths, treeHidden: otherModeWidths };
+    playlistColumnDefaultWidths = Array.from({ length: TABLE_COLUMNS.length }, (_, index) => {
+        const ratio = PLAYLIST_DEFAULT_WIDTH_RATIOS[index];
+        return ratio != null ? hiddenContainerWidth * ratio : 0;
+    });
     return true;
 }
 
@@ -1700,9 +1734,10 @@ function applyPlaylistColumnWidths() {
 
     if (!playlistColumnDefaultWidths && !initializePlaylistColumnWidths()) return;
 
-    const mode = appState.treeVisible === false ? 'treeHidden' : 'treeVisible';
-    const widths = playlistColumnDefaultWidths[mode].map((defaultWidth, index) => {
-        if (!RESIZABLE_PLAYLIST_COLUMNS.includes(index)) return defaultWidth;
+    const widths = playlistColumnDefaultWidths.map((defaultWidth, index) => {
+        if (!RESIZABLE_PLAYLIST_COLUMNS.includes(index)) {
+            return playlistFixedColumnWidths?.[index] ?? defaultWidth;
+        }
         const customWidth = Number(appState.columnWidths?.[index]);
         return Number.isFinite(customWidth) && customWidth > 0 ? customWidth : defaultWidth;
     });
@@ -1712,13 +1747,46 @@ function applyPlaylistColumnWidths() {
             cell.style.width = `${width}px`;
         });
     });
-    table.style.width = `${widths.reduce((total, width) => total + width, 0)}px`;
+    table.style.width = '100%';
+}
+
+function fitPlaylistColumnsToContainer() {
+    const table = document.getElementById('playlist-table');
+    const container = table?.closest('.table-container');
+    if (!table || !container) return;
+
+    if (!playlistColumnDefaultWidths || !playlistFixedColumnWidths) {
+        initializePlaylistColumnWidths();
+    }
+    if (!playlistColumnDefaultWidths || !playlistFixedColumnWidths) return;
+
+    const fixedWidth = playlistFixedColumnWidths.reduce(
+        (total, width) => total + (Number(width) || 0),
+        0
+    );
+    const targetWidths = RESIZABLE_PLAYLIST_COLUMNS.map(index =>
+        Number(appState.columnWidths?.[index])
+            || playlistColumnDefaultWidths[index]
+    );
+    const targetTotal = targetWidths.reduce((total, width) => total + width, 0);
+    const availableWidth = Math.max(200, container.getBoundingClientRect().width - fixedWidth);
+
+    appState.columnWidths = {};
+    RESIZABLE_PLAYLIST_COLUMNS.forEach((index, position) => {
+        appState.columnWidths[index] = Math.max(
+            1,
+            Math.round(availableWidth * targetWidths[position] / targetTotal)
+        );
+    });
+    applyPlaylistColumnWidths();
+    saveToLocalStorage();
 }
 
 function registerPlaylistColumnResize() {
     const table = document.getElementById('playlist-table');
     const resetButton = document.getElementById('column-width-reset-btn');
-    if (!table || !resetButton) return;
+    const fitButton = document.getElementById('column-width-fit-btn');
+    if (!table || !resetButton || !fitButton) return;
 
     RESIZABLE_PLAYLIST_COLUMNS.forEach(index => {
         const header = table.querySelector(`thead th:nth-child(${index + 1})`);
@@ -1759,6 +1827,7 @@ function registerPlaylistColumnResize() {
         applyPlaylistColumnWidths();
         saveToLocalStorage();
     });
+    fitButton.addEventListener('click', fitPlaylistColumnsToContainer);
 
     applyPlaylistColumnWidths();
 }
@@ -1955,7 +2024,6 @@ function applySeriesTreeState() {
     const hidden = appState.treeVisible === false;
     panel.classList.toggle('hidden', hidden);
     resizer.classList.toggle('hidden', hidden);
-    document.getElementById('playlist-table')?.classList.toggle('tree-visible', !hidden);
     applyPlaylistColumnWidths();
 }
 
