@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.14.0';
+// version   = 'Ver2.17.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -2164,7 +2164,7 @@ function addSeriesTreeButtonListeners(button, onClick, onDoubleClick) {
             clickTimer = window.setTimeout(() => {
                 clickTimer = null;
                 onClick();
-            }, 250);
+            }, 500);
         } else {
             clickTimer = null;
         }
