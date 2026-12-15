@@ -1707,7 +1707,8 @@ function initializePlaylistColumnWidths() {
     const container = table.closest('.table-container');
     const panel = document.getElementById('series-tree-panel');
     const resizer = document.getElementById('tree-resizer');
-    let hiddenContainerWidth = container?.getBoundingClientRect().width
+    let hiddenContainerWidth = container?.clientWidth
+        || table.clientWidth
         || table.getBoundingClientRect().width;
     if (appState.treeVisible !== false) {
         hiddenContainerWidth += (panel?.getBoundingClientRect().width || 0)
@@ -1755,9 +1756,7 @@ function fitPlaylistColumnsToContainer() {
     const container = table?.closest('.table-container');
     if (!table || !container) return;
 
-    if (!playlistColumnDefaultWidths || !playlistFixedColumnWidths) {
-        initializePlaylistColumnWidths();
-    }
+    if (!initializePlaylistColumnWidths()) return;
     if (!playlistColumnDefaultWidths || !playlistFixedColumnWidths) return;
 
     const fixedWidth = playlistFixedColumnWidths.reduce(
@@ -1769,7 +1768,7 @@ function fitPlaylistColumnsToContainer() {
             || playlistColumnDefaultWidths[index]
     );
     const targetTotal = targetWidths.reduce((total, width) => total + width, 0);
-    const availableWidth = Math.max(200, container.getBoundingClientRect().width - fixedWidth);
+    const availableWidth = Math.max(200, container.clientWidth - fixedWidth);
 
     appState.columnWidths = {};
     RESIZABLE_PLAYLIST_COLUMNS.forEach((index, position) => {
@@ -1824,6 +1823,7 @@ function registerPlaylistColumnResize() {
 
     resetButton.addEventListener('click', () => {
         appState.columnWidths = {};
+        initializePlaylistColumnWidths();
         applyPlaylistColumnWidths();
         saveToLocalStorage();
     });
