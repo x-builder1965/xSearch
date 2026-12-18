@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.17.0';
+// version   = 'Ver2.18.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -2958,9 +2958,13 @@ async function applyFilter(isMessage = true) {
         return;
     }
 
-    if (query !== '' && isMessage) {
+    if (isMessage) {
         hideToast(); // 既存のトーストを消す
-        showToast('フィルタを実行中...','info', 60000);
+        if (query !== '') {
+            showToast('フィルタを実行中...','info', 60000);
+        } else {
+            showToast('フィルタを解除中...','info', 60000);
+        }
         // メッセージ表示のため250ms待機（短すぎるとトーストが表示されない場合がある）
         await new Promise(resolve => setTimeout(resolve, 250));
     }
