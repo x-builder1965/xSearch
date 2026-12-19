@@ -585,21 +585,25 @@ function rewritePlaylistRelativePaths(content, oldFilePath, newFilePath) {
     return rewritten.join('\n');
 }
 
+function isPathAtOrBelow(parentPath, targetPath) {
+    const relative = path.relative(parentPath, targetPath);
+    return relative === '' ||
+        (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
 async function removeEmptyPlaylistParents(folderPath, rootDir, stopDir) {
     const resolvedRoot = path.resolve(rootDir);
     const resolvedStop = stopDir ? path.resolve(stopDir) : resolvedRoot;
     let current = path.resolve(folderPath);
+    const removedFolders = [];
     while (current !== resolvedRoot && current !== resolvedStop && normalizePlaylistPath(resolvedRoot, current)) {
-        let entries;
-        try {
-            entries = await fs.readdir(current);
-        } catch {
-            break;
-        }
+        const entries = await fs.readdir(current);
         if (entries.length > 0) break;
         await fs.rmdir(current);
+        removedFolders.push(current);
         current = path.dirname(current);
     }
+    return removedFolders;
 }
 
 ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) => {
@@ -616,6 +620,9 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
             const newPath = normalizePlaylistPath(rootDir, operation.newPath);
             if (!oldPath || !newPath) {
                 return { success: false, message: '検索フォルダー外のパスが指定されています。' };
+            }
+            if (path.extname(oldPath).toLowerCase() !== '.amppl') {
+                return { success: false, message: '変更元のファイルは .amppl である必要があります。' };
             }
             if (path.extname(newPath).toLowerCase() !== '.amppl') {
                 return { success: false, message: '変更後のファイルは .amppl である必要があります。' };
@@ -653,12 +660,14 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
             }
         }
 
-        for (const operation of operations) {
-            const oldPath = path.resolve(operation.oldPath);
-            const relative = path.relative(path.resolve(rootDir), path.dirname(oldPath));
+        const oldFolders = new Set(operations.map(operation => path.dirname(path.resolve(operation.oldPath))));
+        const removedFolders = [];
+        for (const oldFolder of oldFolders) {
+            if (removedFolders.some(removed => isPathAtOrBelow(removed, oldFolder))) continue;
+            const relative = path.relative(path.resolve(rootDir), oldFolder);
             const firstSegment = relative.split(path.sep).filter(Boolean)[0];
             const stopDir = firstSegment ? path.join(path.resolve(rootDir), firstSegment) : path.resolve(rootDir);
-            await removeEmptyPlaylistParents(path.dirname(oldPath), rootDir, stopDir);
+            removedFolders.push(...await removeEmptyPlaylistParents(oldFolder, rootDir, stopDir));
         }
         return { success: true };
     } catch (error) {
@@ -687,30 +696,67 @@ ipcMain.handle('app:deletePlaylistFiles', async (event, { rootDir, paths }) => {
         return { success: false, message: '削除対象が指定されていません。' };
     }
 
-    const deleted = [];
-    const failed = [];
-    for (const targetPath of paths) {
-        const resolved = normalizePlaylistPath(rootDir, targetPath);
-        if (!resolved) {
-            failed.push({ path: targetPath, message: '検索フォルダー外のパスです。' });
-            continue;
+    const resolvedPaths = [];
+    const pathSet = new Set();
+    try {
+        for (const targetPath of paths) {
+            const resolved = normalizePlaylistPath(rootDir, targetPath);
+            if (!resolved) {
+                return { success: false, message: `検索フォルダー外のパスです: ${targetPath}` };
+            }
+            if (path.extname(resolved).toLowerCase() !== '.amppl') {
+                return { success: false, message: `削除対象は .amppl ファイルではありません: ${resolved}` };
+            }
+            const key = resolved.toLowerCase();
+            if (pathSet.has(key)) {
+                return { success: false, message: `削除対象が重複しています: ${resolved}` };
+            }
+            pathSet.add(key);
+            const stats = await fs.stat(resolved);
+            if (!stats.isFile()) {
+                return { success: false, message: `削除対象がファイルではありません: ${resolved}` };
+            }
+            resolvedPaths.push(resolved);
         }
+    } catch (error) {
+        console.error('【エラー】削除対象の事前確認に失敗:', error);
+        return { success: false, message: error.message || '削除対象を確認できませんでした。' };
+    }
+
+    const deleted = [];
+    for (const resolved of resolvedPaths) {
         try {
-            await fs.access(resolved);
             await shell.trashItem(resolved);
             deleted.push(resolved);
         } catch (error) {
-            failed.push({ path: resolved, message: error.message });
+            console.error('【エラー】プレイリストのゴミ箱移動に失敗:', resolved, error);
+            return {
+                success: false,
+                message: error.message || `プレイリストをゴミ箱へ移動できませんでした: ${resolved}`,
+                deleted
+            };
         }
     }
 
-    for (const deletedPath of deleted) {
-        const relative = path.relative(path.resolve(rootDir), path.dirname(deletedPath));
-        const firstSegment = relative.split(path.sep).filter(Boolean)[0];
-        const stopDir = firstSegment ? path.join(path.resolve(rootDir), firstSegment) : path.resolve(rootDir);
-        await removeEmptyPlaylistParents(path.dirname(deletedPath), rootDir, stopDir);
+    try {
+        const deletedFolders = new Set(deleted.map(deletedPath => path.dirname(deletedPath)));
+        const removedFolders = [];
+        for (const deletedFolder of deletedFolders) {
+            if (removedFolders.some(removed => isPathAtOrBelow(removed, deletedFolder))) continue;
+            const relative = path.relative(path.resolve(rootDir), deletedFolder);
+            const firstSegment = relative.split(path.sep).filter(Boolean)[0];
+            const stopDir = firstSegment ? path.join(path.resolve(rootDir), firstSegment) : path.resolve(rootDir);
+            removedFolders.push(...await removeEmptyPlaylistParents(deletedFolder, rootDir, stopDir));
+        }
+    } catch (error) {
+        console.error('【エラー】空フォルダー削除に失敗:', error);
+        return {
+            success: false,
+            message: error.message || '空フォルダーを削除できませんでした。',
+            deleted
+        };
     }
-    return { success: failed.length === 0, deleted, failed };
+    return { success: true, deleted };
 });
 
 // AniListデータ取得（アンマッチ時に「劇場版」「映画」を除外して再リクエスト＋制限・キャッシュ対応版）

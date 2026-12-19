@@ -5,7 +5,7 @@
  version   = 'Ver3.01.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-edit-template">
-    <div class="playlist-edit-header"><strong>プレイリスト編集</strong></div>
+    <div class="playlist-edit-header"><strong>プレイリスト編集（変更・削除）</strong></div>
     <div class="playlist-edit-body">
         <div class="playlist-edit-row">
             <label>【検索フォルダ】</label>
@@ -24,7 +24,10 @@
                     <input id="playlist-edit-series-period" type="text" aria-label="放映期間" placeholder="放映期間">
                     <input id="playlist-edit-series-rating" type="text" aria-label="評価" placeholder="評価">
                 </div>
-                <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
+                <div class="playlist-edit-series-name-row">
+                    <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
+                    <button id="playlist-edit-series-reset" type="button" title="シリーズ編集を取り消す">↩️</button>
+                </div>
             </div>
         </fieldset>
         <fieldset class="playlist-edit-fieldset playlist-edit-title-fieldset">
@@ -33,8 +36,9 @@
                 <table>
                     <thead>
                         <tr>
-                            <th><input id="playlist-edit-select-all" type="checkbox" title="全選択/全解除" aria-label="全選択/全解除"></th>
-                            <th>プレイリストファイル名</th>
+                            <th>変更<br><input id="playlist-edit-change-all" type="checkbox" title="変更を全選択/全解除" aria-label="変更を全選択/全解除"></th>
+                            <th>削除<br><input id="playlist-edit-delete-all" type="checkbox" title="削除を全選択/全解除" aria-label="削除を全選択/全解除"></th>
+                            <th>プレイリストファイル</th>
                             <th>取消</th>
                         </tr>
                     </thead>
@@ -56,10 +60,10 @@
         <fieldset class="playlist-edit-fieldset">
             <legend>【パス確認】</legend>
             <div class="playlist-edit-path-grid">
-                <label for="playlist-edit-old-path">変更前
+                <label for="playlist-edit-old-path">変更前：
                     <input id="playlist-edit-old-path" type="text" readonly aria-label="変更前パス">
                 </label>
-                <label for="playlist-edit-new-path">変更後
+                <label for="playlist-edit-new-path">変更後：
                     <input id="playlist-edit-new-path" type="text" readonly aria-label="変更後パス">
                 </label>
             </div>
@@ -70,8 +74,7 @@
         <span id="playlist-edit-status-message"></span>
     </div>
     <div class="playlist-edit-actions">
-        <button id="playlist-edit-change" type="button">✅ 変更</button>
-        <button id="playlist-edit-delete" type="button">🗑️ 削除</button>
+        <button id="playlist-edit-apply" type="button">✅ 確定</button>
         <button id="playlist-edit-cancel" type="button">❌ キャンセル</button>
     </div>
 </template>

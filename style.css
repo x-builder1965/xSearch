@@ -1539,6 +1539,13 @@ caption {
     width: 100%;
 }
 
+.playlist-edit-series-name-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3em;
+    gap: 8px;
+    width: 100%;
+}
+
 .playlist-edit-series-meta-row,
 .playlist-edit-title-meta-row {
     display: grid;
@@ -1556,6 +1563,8 @@ caption {
 
 .playlist-edit-series-path-row input,
 .playlist-edit-series-path-row button,
+.playlist-edit-series-name-row input,
+.playlist-edit-series-name-row button,
 .playlist-edit-series-meta-row input,
 .playlist-edit-title-meta-row input {
     min-width: 0;
@@ -1743,8 +1752,10 @@ caption {
     border-bottom: 1px solid var(--border-color);
 }
 
-.playlist-edit-title-list th:first-child,
-.playlist-edit-title-list td:first-child,
+.playlist-edit-title-list th:nth-child(1),
+.playlist-edit-title-list td:nth-child(1),
+.playlist-edit-title-list th:nth-child(2),
+.playlist-edit-title-list td:nth-child(2),
 .playlist-edit-title-list th:last-child,
 .playlist-edit-title-list td:last-child {
     text-align: center;
@@ -1755,7 +1766,9 @@ caption {
     color: var(--text-color);
 }
 
-.playlist-edit-title-list button[title="初期値に戻す"] {
+.playlist-edit-title-list button[title="初期値に戻す"],
+.playlist-edit-series-path-row button,
+.playlist-edit-series-name-row button {
     background: transparent;
     color: inherit;
 }

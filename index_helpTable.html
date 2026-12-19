@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver2.14.0';
+ version   = 'Ver3.01.0';
  ------------------------------------------------------------------------- -->
 <table class="header-table">
     <caption>機能別コントロール・キー操作・マウス操作対応表</caption>
@@ -61,7 +61,7 @@
                 <td class="note">・画面のテーマをライト（☀️）／ダーク（🌙）で切り替え</td>
             </tr>
             <tr>
-                <td class="sub-title">リスト：検索パネル</td>
+                <td class="sub-title">リストビュアー：検索パネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -103,6 +103,13 @@
                 <td class="note">・チェックONの「タイトル」を対象にプレイリストファイルを再生</td>
             </tr>
             <tr>
+                <td>　・プレイリスト編集</td>
+                <td class="icon">📝</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・行選択した「シリーズ」を対象にプレイリストファイルを編集ダイアログを表示</td>
+            </tr>
+            <tr>
                 <td>　・プレイヤーアプリ設定</td>
                 <td class="icon">⚙️</td>
                 <td class="key no-data">なし</td>
@@ -124,7 +131,7 @@
                 <td class="note">・設定・検索結果等を設定ファイル（.xsj）に保存</td>
             </tr>
             <tr>
-                <td class="sub-title">リスト：進捗パネル</td>
+                <td class="sub-title">リストビュアー：進捗パネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -145,7 +152,7 @@
                 <td class="note">・検索・再検索をキャンセル</td>
             </tr>
             <tr>
-                <td class="sub-title">リスト：フィルタパネル</td>
+                <td class="sub-title">リストビュアー：フィルタパネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -222,7 +229,7 @@
                 <td class="note">・リストの絞り込み条件を入力をクリア。</td>
             </tr>
             <tr>
-                <td class="sub-title">リスト：ツリーリストパネル</td>
+                <td class="sub-title">リストビュアー：ツリーリストパネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -237,7 +244,7 @@
                 </td>
             </tr>
             <tr>
-                <td class="sub-title">リスト：リストパネル</td>
+                <td class="sub-title">リストビュアー：リストパネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -361,6 +368,132 @@
                 <td class="key no-data">なし</td>
                 <td class="mouse no-data">なし</td>
                 <td class="note">・分類グラフで選択した期間・要素のタイトル件数をスライド表示（電光掲示板方式）</td>
+            </tr>
+            <tr>
+                <td class="sub-title">プレイリスト編集：ダイアログ</td>
+                <td class="icon sub-title"></td>
+                <td class="key sub-title"></td>
+                <td class="mouse sub-title"></td>
+                <td class="note sub-title"></td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：分類（必須）</td>
+                <td class="icon">DropDown</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「分類」の入力・選択。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：フォルダ（任意）</td>
+                <td class="icon">Input</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「フォルダ」の入力。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：フォルダ選択</td>
+                <td class="icon">📁</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・フォルダ選択ダイアログで選択したフォルダを「分類」「フォルダ」に設定。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：50音（任意）</td>
+                <td class="icon">DropDown</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「50音」の`あ`～`ん`、`＠`の入力・選択。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：放映期間（任意）</td>
+                <td class="icon">Input</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「放映期間」の`YYYYMM～YYYYMM`の入力。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：評価（任意）</td>
+                <td class="icon">DropDown</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「評価」の`★☆☆☆☆`～`★★★★★`の入力・選択。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：シリーズ（任意）</td>
+                <td class="icon">Input</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「シリーズ」の入力。</td>
+            </tr>
+            <tr>
+                <td>　・シリーズ編集：取消</td>
+                <td class="icon">↩️</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・シリーズ編集の全項目の変更入力を取消。</td>
+            </tr>
+            <tr>
+                <td>　・タイトルリスト：変更</td>
+                <td class="icon">CheckBox</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・変更対象の「プレイリストファイル」にチェックを付ける。</td>
+            </tr>
+            <tr>
+                <td>　・タイトルリスト：削除</td>
+                <td class="icon">CheckBox</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・削除対象の「プレイリストファイル」にチェックを付ける。</td>
+            </tr>
+            <tr>
+                <td>　・タイトルリスト：取消</td>
+                <td class="icon">↩️</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・タイトル編集の全項目の変更入力を取消。</td>
+            </tr>
+            <tr>
+                <td>　・タイトル編集：50音（任意）</td>
+                <td class="icon">DropDown</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「50音」の`あ`～`ん`、`＠`の入力・選択。</td>
+            </tr>
+            <tr>
+                <td>　・タイトル編集：放映年月（任意）</td>
+                <td class="icon">Input</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「放映年月」の`YYYYMM`の入力。</td>
+            </tr>
+            <tr>
+                <td>　・タイトル編集：評価（任意）</td>
+                <td class="icon">DropDown</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「評価」の`★☆☆☆☆`～`★★★★★`の入力・選択。</td>
+            </tr>
+            <tr>
+                <td>　・タイトル編集：タイトル（必須）</td>
+                <td class="icon">Input</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・「タイトル」の入力。</td>
+            </tr>
+            <tr>
+                <td>　・操作パネル：確定</td>
+                <td class="icon">✅</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・プレイリストの変更・削除を確定。</td>
+            </tr>
+            <tr>
+                <td>　・操作パネル：キャンセル</td>
+                <td class="icon">❌</td>
+                <td class="key no-data">なし</td>
+                <td class="mouse no-data">なし</td>
+                <td class="note">・プレイリストの変更・削除をキャンセル。</td>
             </tr>
         </tbody>
     </table>
