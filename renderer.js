@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.18.0';
+// version   = 'Ver3.01.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -198,6 +198,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerFilterInputKeydown();
     // 🆑（クリアボタン）ベントのリスナー登録
     registerFilterClearBtnClick();
+    // 📝（プレイリスト編集ボタン）ベントのリスナー登録
+    registerPlaylistEditBtnClick();
     // ✨（AI検索ボタン）クリックイベントのリスナー登録
     registerFilterAiBtnClick();
     // リストの各見出し項目（th）の右クリックベントのリスナー登録
@@ -334,6 +336,16 @@ async function setupHTMLLoad() {
             if (dashContainer) {
                 dashContainer.innerHTML = htmlText;
             }
+        }
+
+        // [処理5] プレイリスト編集ダイアログ の読み込みと画面への反映
+        const playlistEditRes = await fetch('index_playlistEdit.html');
+        if (playlistEditRes.ok) {
+            const htmlText = await playlistEditRes.text();
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = htmlText;
+            const template = tempDiv.querySelector('#playlist-edit-template');
+            if (template) document.body.appendChild(template);
         }
     } catch (error) {
         console.error('初期化データの読み込みに失敗しました:', error);
@@ -1666,6 +1678,10 @@ function registerFilterClearBtnClick() {
         filterInput.value = '';
         applyFilter();
     });
+}
+
+function registerPlaylistEditBtnClick() {
+    document.getElementById('playlist-edit-btn')?.addEventListener('click', openPlaylistEditDialog);
 }
 
 const RESIZABLE_PLAYLIST_COLUMNS = [0, 5, 6, 12];
@@ -3176,3 +3192,4 @@ function generateScanTimestamp() {
     const min = String(now.getMinutes()).padStart(2, '0');
     return `${yyyy}年${mm}月${dd}日(${day}) ${hh}:${min}時点`;
 }
+

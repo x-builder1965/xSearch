@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver2.12.0';
+// version   = 'Ver3.01.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -559,6 +559,158 @@ ipcMain.handle('dialog:openDirectory', async () => {
     });
     if (canceled || filePaths.length === 0) return null;
     return filePaths[0];
+});
+
+function normalizePlaylistPath(rootDir, targetPath) {
+    if (typeof targetPath !== 'string' || !targetPath) return null;
+    const resolvedRoot = path.resolve(rootDir);
+    const resolvedTarget = path.resolve(targetPath);
+    const relative = path.relative(resolvedRoot, resolvedTarget);
+    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
+        return resolvedTarget;
+    }
+    return null;
+}
+
+function rewritePlaylistRelativePaths(content, oldFilePath, newFilePath) {
+    const oldDir = path.dirname(oldFilePath);
+    const newDir = path.dirname(newFilePath);
+    const lines = content.split(/\r?\n/);
+    const rewritten = lines.map((line) => {
+        const raw = line.trim();
+        if (!raw || path.isAbsolute(raw)) return line;
+        const absoluteTarget = path.resolve(oldDir, raw);
+        return path.relative(newDir, absoluteTarget).replace(/\//g, path.sep);
+    });
+    return rewritten.join('\n');
+}
+
+async function removeEmptyPlaylistParents(folderPath, rootDir, stopDir) {
+    const resolvedRoot = path.resolve(rootDir);
+    const resolvedStop = stopDir ? path.resolve(stopDir) : resolvedRoot;
+    let current = path.resolve(folderPath);
+    while (current !== resolvedRoot && current !== resolvedStop && normalizePlaylistPath(resolvedRoot, current)) {
+        let entries;
+        try {
+            entries = await fs.readdir(current);
+        } catch {
+            break;
+        }
+        if (entries.length > 0) break;
+        await fs.rmdir(current);
+        current = path.dirname(current);
+    }
+}
+
+ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) => {
+    if (typeof rootDir !== 'string' || !Array.isArray(operations) || operations.length === 0) {
+        return { success: false, message: '変更対象が指定されていません。' };
+    }
+
+    const moved = [];
+    const rewritten = [];
+    try {
+        const destinationSet = new Set();
+        for (const operation of operations) {
+            const oldPath = normalizePlaylistPath(rootDir, operation.oldPath);
+            const newPath = normalizePlaylistPath(rootDir, operation.newPath);
+            if (!oldPath || !newPath) {
+                return { success: false, message: '検索フォルダー外のパスが指定されています。' };
+            }
+            if (path.extname(newPath).toLowerCase() !== '.amppl') {
+                return { success: false, message: '変更後のファイルは .amppl である必要があります。' };
+            }
+            const key = newPath.toLowerCase();
+            if (destinationSet.has(key)) {
+                return { success: false, message: '変更後パスが重複しています。' };
+            }
+            destinationSet.add(key);
+            await fs.access(oldPath);
+            if (oldPath.toLowerCase() !== newPath.toLowerCase()) {
+                try {
+                    await fs.access(newPath);
+                    return { success: false, message: `変更先にファイルが既に存在します:\n${newPath}` };
+                } catch (error) {
+                    if (error.code !== 'ENOENT') throw error;
+                }
+            }
+        }
+
+        for (const operation of operations) {
+            const oldPath = path.resolve(operation.oldPath);
+            const newPath = path.resolve(operation.newPath);
+            if (oldPath.toLowerCase() === newPath.toLowerCase()) continue;
+
+            const originalContent = await fs.readFile(oldPath, 'utf-8');
+            const newContent = rewritePlaylistRelativePaths(originalContent, oldPath, newPath);
+            await fs.mkdir(path.dirname(newPath), { recursive: true });
+            await fs.rename(oldPath, newPath);
+            moved.push({ oldPath, newPath });
+
+            if (newContent !== originalContent) {
+                await fs.writeFile(newPath, newContent, 'utf-8');
+                rewritten.push({ oldPath, newPath, originalContent });
+            }
+        }
+
+        for (const operation of operations) {
+            const oldPath = path.resolve(operation.oldPath);
+            const relative = path.relative(path.resolve(rootDir), path.dirname(oldPath));
+            const firstSegment = relative.split(path.sep).filter(Boolean)[0];
+            const stopDir = firstSegment ? path.join(path.resolve(rootDir), firstSegment) : path.resolve(rootDir);
+            await removeEmptyPlaylistParents(path.dirname(oldPath), rootDir, stopDir);
+        }
+        return { success: true };
+    } catch (error) {
+        for (const record of [...rewritten].reverse()) {
+            try {
+                await fs.writeFile(record.newPath, record.originalContent, 'utf-8');
+            } catch (rollbackError) {
+                console.error('【エラー】プレイリスト内容のロールバックに失敗:', rollbackError);
+            }
+        }
+        for (const record of [...moved].reverse()) {
+            try {
+                await fs.mkdir(path.dirname(record.oldPath), { recursive: true });
+                await fs.rename(record.newPath, record.oldPath);
+            } catch (rollbackError) {
+                console.error('【エラー】プレイリスト移動のロールバックに失敗:', rollbackError);
+            }
+        }
+        console.error('【エラー】プレイリスト変更に失敗:', error);
+        return { success: false, message: error.message || 'プレイリストの変更に失敗しました。' };
+    }
+});
+
+ipcMain.handle('app:deletePlaylistFiles', async (event, { rootDir, paths }) => {
+    if (typeof rootDir !== 'string' || !Array.isArray(paths) || paths.length === 0) {
+        return { success: false, message: '削除対象が指定されていません。' };
+    }
+
+    const deleted = [];
+    const failed = [];
+    for (const targetPath of paths) {
+        const resolved = normalizePlaylistPath(rootDir, targetPath);
+        if (!resolved) {
+            failed.push({ path: targetPath, message: '検索フォルダー外のパスです。' });
+            continue;
+        }
+        try {
+            await fs.access(resolved);
+            await shell.trashItem(resolved);
+            deleted.push(resolved);
+        } catch (error) {
+            failed.push({ path: resolved, message: error.message });
+        }
+    }
+
+    for (const deletedPath of deleted) {
+        const relative = path.relative(path.resolve(rootDir), path.dirname(deletedPath));
+        const firstSegment = relative.split(path.sep).filter(Boolean)[0];
+        const stopDir = firstSegment ? path.join(path.resolve(rootDir), firstSegment) : path.resolve(rootDir);
+        await removeEmptyPlaylistParents(path.dirname(deletedPath), rootDir, stopDir);
+    }
+    return { success: failed.length === 0, deleted, failed };
 });
 
 // AniListデータ取得（アンマッチ時に「劇場版」「映画」を除外して再リクエスト＋制限・キャッシュ対応版）

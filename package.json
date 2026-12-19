@@ -1,6 +1,6 @@
 {
     "name": "xsearch",
-    "version": "2.18.0",
+    "version": "3.01.0",
     "description": "xSearch playlist search tool",
     "main": "main.js",
     "author": "x-builder",
@@ -45,6 +45,8 @@
             "index_dashboard.html",
             "renderer.js",
             "renderer_dashboard.js",
+            "index_playlistEdit.html",
+            "renderer_playlistEdit.js",
             "node_modules/chart.js/dist/chart.umd.js",
             "xSearch.png",
             "xSearch.ico"
