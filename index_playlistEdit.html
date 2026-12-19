@@ -24,7 +24,7 @@
                     <input id="playlist-edit-series-period" type="text" aria-label="放映期間" placeholder="放映期間">
                     <input id="playlist-edit-series-rating" type="text" aria-label="評価" placeholder="評価">
                 </div>
-                <input id="playlist-edit-series-name" type="text" required aria-label="シリーズ" placeholder="シリーズ">
+                <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
             </div>
         </fieldset>
         <fieldset class="playlist-edit-fieldset playlist-edit-title-fieldset">
@@ -64,6 +64,10 @@
                 </label>
             </div>
         </fieldset>
+    </div>
+    <div class="playlist-edit-status" role="status" aria-live="polite">
+        <strong>ステータス</strong>
+        <span id="playlist-edit-status-message"></span>
     </div>
     <div class="playlist-edit-actions">
         <button id="playlist-edit-change" type="button">✅ 変更</button>

@@ -32,12 +32,63 @@ function isValidWindowsName(value) {
     return !/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/.test(base);
 }
 
+function validatePlaylistEditValue(fieldId, rawValue) {
+    const raw = String(rawValue ?? '');
+    const value = raw.trim();
+    switch (fieldId) {
+        case 'playlist-edit-category':
+            if (!value) return '分類を入力してください。';
+            if (!isValidWindowsName(raw)) return '分類に使用できない文字または予約語が含まれています。';
+            break;
+        case 'playlist-edit-folder': {
+            if (/[/:*?"<>|]/.test(raw)) return 'フォルダに使用できない文字が含まれています。';
+            const segments = raw.split('\\').filter(Boolean);
+            if (segments.some(segment =>
+                segment === '.' || segment === '..' || !isValidWindowsName(segment)
+            )) return 'フォルダに使用できない名前または予約語が含まれています。';
+            break;
+        }
+        case 'playlist-edit-series-kana':
+        case 'playlist-edit-title-kana':
+            if (value && !PLAYLIST_EDIT_KANA_OPTIONS.includes(raw)) {
+                return '50音は「あ」～「ん」または「＠」で指定してください。';
+            }
+            break;
+        case 'playlist-edit-series-period':
+            if (value && !isValidPeriod(raw)) {
+                return '放映期間はYYYYMM～YYYYMM形式で指定してください。';
+            }
+            break;
+        case 'playlist-edit-series-rating':
+        case 'playlist-edit-title-rating':
+            if (value && (!/^(?:★{1,5}☆{0,4})$/.test(raw) || raw.length !== 5)) {
+                return '評価は「★☆☆☆☆」～「★★★★★」で指定してください。「☆☆☆☆☆」は使用できません。';
+            }
+            break;
+        case 'playlist-edit-series-name':
+            if (value && !isValidWindowsName(raw)) {
+                return 'シリーズに使用できない文字または予約語が含まれています。';
+            }
+            break;
+        case 'playlist-edit-title-date':
+            if (value && !isValidSixDigitMonth(raw)) {
+                return '放映年月はYYYYMM形式で指定してください。';
+            }
+            break;
+        case 'playlist-edit-title-name':
+            if (!value) return 'タイトルを入力してください。';
+            if (!isValidWindowsName(raw)) return 'タイトルに使用できない文字または予約語が含まれています。';
+            break;
+    }
+    return '';
+}
+
 function buildSeriesFolder(kana, period, rating, name) {
     const blocks = [];
     if (kana && kana !== '-') blocks.push(kana);
     if (period && period !== '-') blocks.push(period);
     if (rating && rating !== '-') blocks.push(rating);
-    blocks.push(name);
+    if (name) blocks.push(name);
     return blocks.join('_');
 }
 
@@ -51,14 +102,11 @@ function buildTitleFileName(kana, date, rating, name) {
 }
 
 function isValidSixDigitMonth(value) {
-    if (!/^\d{6}$/.test(value)) return false;
-    return Number(value.slice(4, 6)) >= 1 && Number(value.slice(4, 6)) <= 12;
+    return /^\d{6}$/.test(value);
 }
 
 function isValidPeriod(value) {
-    if (!/^\d{6}～\d{6}$/.test(value)) return false;
-    const [start, end] = value.split('～');
-    return isValidSixDigitMonth(start) && isValidSixDigitMonth(end) && Number(start) <= Number(end);
+    return /^\d{6}～\d{6}$/.test(value);
 }
 
 function getOptionalPlaylistEditValue(value) {
@@ -351,13 +399,43 @@ function openPlaylistEditDialog() {
     const titleNameInput = $('#playlist-edit-title-name');
     const oldPathInput = $('#playlist-edit-old-path');
     const newPathInput = $('#playlist-edit-new-path');
+    const statusMessage = $('#playlist-edit-status-message');
+    let statusField = '';
+    const validationErrors = new Map();
+
+    function clearValidationError(fieldId) {
+        validationErrors.delete(fieldId);
+        if (statusField === fieldId) {
+            statusField = '';
+            statusMessage.textContent = '';
+            statusMessage.classList.remove('has-error');
+        }
+    }
+
+    function reportValidationError(fieldId, message) {
+        const isNewError = validationErrors.get(fieldId) !== message;
+        validationErrors.set(fieldId, message);
+        statusField = fieldId;
+        statusMessage.textContent = message;
+        statusMessage.classList.add('has-error');
+        if (isNewError) showToast(message, 'error');
+    }
+
+    function validateInput(input) {
+        const message = validatePlaylistEditValue(input.id, input.value);
+        input.classList.toggle('playlist-edit-invalid', Boolean(message));
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        if (message) reportValidationError(input.id, message);
+        else clearValidationError(input.id);
+        return message;
+    }
 
     categoryInput.value = initialCategory;
     folderInput.value = getOptionalPlaylistEditValue(initialFolder);
     seriesKanaInput.value = getOptionalPlaylistEditValue(item.seriesKana);
     seriesPeriodInput.value = getOptionalPlaylistEditValue(item.seriesPeriod);
     seriesRatingInput.value = getOptionalPlaylistEditValue(item.seriesRating);
-    seriesNameInput.value = item.seriesName || '';
+    seriesNameInput.value = getOptionalPlaylistEditValue(item.seriesName);
 
     const categories = [...new Set(appState.rawItems.map(current => current.category).filter(Boolean))]
         .sort((a, b) => a.localeCompare(b, 'ja'));
@@ -368,6 +446,22 @@ function openPlaylistEditDialog() {
         setupPlaylistEditDropdown(titleKanaInput, PLAYLIST_EDIT_KANA_OPTIONS),
         setupPlaylistEditDropdown(titleRatingInput, PLAYLIST_EDIT_RATING_OPTIONS)
     ];
+    const validationInputs = [
+        categoryInput,
+        folderInput,
+        seriesKanaInput,
+        seriesPeriodInput,
+        $('#playlist-edit-series-rating'),
+        seriesNameInput,
+        titleKanaInput,
+        titleDateInput,
+        titleRatingInput,
+        titleNameInput
+    ];
+    validationInputs.forEach(input => {
+        input.addEventListener('input', () => validateInput(input));
+        input.addEventListener('change', () => validateInput(input));
+    });
     box.querySelectorAll('.playlist-edit-combobox input').forEach(input => {
         input.classList.toggle('playlist-edit-selected', Boolean(input.value.trim()));
     });
@@ -408,7 +502,8 @@ function openPlaylistEditDialog() {
         const fileName = buildTitleFileName(row.target.kana, row.target.date, row.target.rating, row.target.name);
         const segments = [appState.selectedDir, target.category];
         if (target.folder) segments.push(...target.folder.split('/').filter(Boolean));
-        segments.push(target.seriesFolder, fileName);
+        if (target.seriesFolder) segments.push(target.seriesFolder);
+        segments.push(fileName);
         return segments.join('\\').replace(/\//g, '\\');
     }
 
@@ -423,6 +518,17 @@ function openPlaylistEditDialog() {
     }
 
     function setActiveTitleRow(row) {
+        if (activeTitleRow && activeTitleRow !== row) {
+            for (const fieldId of [
+                'playlist-edit-title-kana',
+                'playlist-edit-title-date',
+                'playlist-edit-title-rating',
+                'playlist-edit-title-name'
+            ]) {
+                clearValidationError(`${activeTitleRow.oldPath}:${fieldId}`);
+                clearValidationError(fieldId);
+            }
+        }
         activeTitleRow = row;
         titleKanaInput.value = row.target.kana;
         titleDateInput.value = row.target.date;
@@ -456,6 +562,7 @@ function openPlaylistEditDialog() {
     }
 
     selectAllTitleRows.addEventListener('change', () => {
+        clearValidationError('selection');
         titleRows.forEach((row, index) => {
             row.checked = selectAllTitleRows.checked;
             const checkbox = titleRowsBody.querySelector(`input[data-index="${index}"]`);
@@ -473,6 +580,15 @@ function openPlaylistEditDialog() {
         const checkbox = tr.querySelector('input');
         checkbox.checked = row.checked;
         checkbox.addEventListener('change', () => {
+            clearValidationError('selection');
+            for (const fieldId of [
+                'playlist-edit-title-kana',
+                'playlist-edit-title-date',
+                'playlist-edit-title-rating',
+                'playlist-edit-title-name'
+            ]) {
+                clearValidationError(`${row.oldPath}:${fieldId}`);
+            }
             row.checked = checkbox.checked;
             updateSelectAllTitleRows();
             setActiveTitleRow(row);
@@ -485,6 +601,14 @@ function openPlaylistEditDialog() {
         });
         tr.querySelector('button').addEventListener('click', event => {
             event.stopPropagation();
+            for (const fieldId of [
+                'playlist-edit-title-kana',
+                'playlist-edit-title-date',
+                'playlist-edit-title-rating',
+                'playlist-edit-title-name'
+            ]) {
+                clearValidationError(`${row.oldPath}:${fieldId}`);
+            }
             row.target = {
                 kana: getOptionalPlaylistEditValue(row.item.titleKana),
                 date: getOptionalPlaylistEditValue(row.item.titleDate),
@@ -510,6 +634,7 @@ function openPlaylistEditDialog() {
     [titleKanaInput, titleDateInput, titleRatingInput, titleNameInput].forEach(input => {
         input.addEventListener('input', () => {
             if (!activeTitleRow) return;
+            clearValidationError(`${activeTitleRow.oldPath}:${input.id}`);
             activeTitleRow.target = {
                 kana: titleKanaInput.value.trim(),
                 date: titleDateInput.value.trim(),
@@ -537,6 +662,8 @@ function openPlaylistEditDialog() {
             if (remaining[remaining.length - 1] === seriesFolder) remaining.pop();
             folderInput.value = remaining.join('\\');
         }
+        validateInput(categoryInput);
+        validateInput(folderInput);
         updateActiveTitlePreview();
     });
 
@@ -558,53 +685,30 @@ function openPlaylistEditDialog() {
         const rating = seriesRatingInput.value.trim();
         const seriesName = seriesNameInput.value.trim();
 
-        if (!isValidWindowsName(category)) {
-            showToast('分類に使用できない文字が含まれています。', 'error');
-            return;
-        }
-        if (folder.split('\\').some(segment => !isValidWindowsName(segment))) {
-            showToast('フォルダー名に使用できない文字が含まれています。', 'error');
-            return;
-        }
-        if (kana && kana !== '-' && !/^[あ-ん＠@]$/.test(kana)) {
-            showToast('50音は「あ」～「ん」または「＠」で指定してください。', 'error');
-            return;
-        }
-        if (period && period !== '-' && !isValidPeriod(period)) {
-            showToast('放映期間は正しい年月形式で指定してください。（例：202001～202012）', 'error');
-            return;
-        }
-        if (rating && rating !== '-' && !/^[★☆]{5}$/.test(rating)) {
-            showToast('評価は「★☆☆☆☆」～「★★★★★」で指定してください。', 'error');
-            return;
-        }
-        if (!seriesName || /[\\/:*?"<>|]/.test(seriesName) || /[.]$/.test(seriesName)) {
-            showToast('シリーズ名が不正です。', 'error');
-            return;
+        clearValidationError('selection');
+        for (const input of validationInputs) {
+            if (validateInput(input)) return;
         }
 
         const checkedRows = titleRows.filter(row => row.checked);
         if (!checkedRows.length) {
-            showToast('変更対象のプレイリストにチェックを入れてください。', 'warning');
+            reportValidationError('selection', '変更対象のプレイリストにチェックを入れてください。');
             return;
         }
         for (const row of checkedRows) {
-            const target = row.target;
-            if (target.kana && target.kana !== '-' && !/^[あ-ん＠@]$/.test(target.kana)) {
-                showToast('タイトルの50音が不正です。', 'error');
-                return;
-            }
-            if (target.date && target.date !== '-' && !isValidSixDigitMonth(target.date)) {
-                showToast('放映年月は正しい年月形式で指定してください。（例：202001）', 'error');
-                return;
-            }
-            if (target.rating && target.rating !== '-' && !/^[★☆]{5}$/.test(target.rating)) {
-                showToast('タイトルの評価が不正です。', 'error');
-                return;
-            }
-            if (!target.name || /[\\/:*?"<>|]/.test(target.name) || /[.]$/.test(target.name)) {
-                showToast('タイトル名が不正です。', 'error');
-                return;
+            const titleFields = [
+                ['playlist-edit-title-kana', row.target.kana],
+                ['playlist-edit-title-date', row.target.date],
+                ['playlist-edit-title-rating', row.target.rating],
+                ['playlist-edit-title-name', row.target.name]
+            ];
+            for (const [fieldId, value] of titleFields) {
+                clearValidationError(`${row.oldPath}:${fieldId}`);
+                const message = validatePlaylistEditValue(fieldId, value);
+                if (message) {
+                    reportValidationError(`${row.oldPath}:${fieldId}`, message);
+                    return;
+                }
             }
         }
 
@@ -617,7 +721,11 @@ function openPlaylistEditDialog() {
             operations
         });
         if (!result.success) {
-            showToast(result.message || 'プレイリストの変更に失敗しました。', 'error');
+            const message = result.message || 'プレイリストの変更に失敗しました。';
+            statusField = 'operation';
+            statusMessage.textContent = message;
+            statusMessage.classList.add('has-error');
+            showToast(message, 'error');
             return;
         }
 
@@ -638,7 +746,7 @@ function openPlaylistEditDialog() {
                 current.seriesKana = kana || '-';
                 current.seriesPeriod = period || '-';
                 current.seriesRating = rating || '-';
-                current.seriesName = seriesName;
+                current.seriesName = seriesName || '-';
                 current.titleKana = row.target.kana;
                 current.titleDate = row.target.date;
                 current.titleRating = row.target.rating;

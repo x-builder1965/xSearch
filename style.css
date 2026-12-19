@@ -1768,6 +1768,33 @@ caption {
     border-top: 1px solid var(--border-color);
 }
 
+.playlist-edit-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-color);
+}
+
+.playlist-edit-status strong {
+    flex: 0 0 auto;
+}
+
+.playlist-edit-status span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.playlist-edit-status span.has-error {
+    color: #ff6b6b;
+}
+
+.playlist-edit-box input.playlist-edit-invalid {
+    border-color: #e05252;
+}
+
 /* 🔲 メディアクエリ：極小画面／低解像度対応 🔲 */
 @media screen and (max-width: 900px) {
     .dashboard-group-a {

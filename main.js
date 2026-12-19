@@ -1240,7 +1240,11 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 folderName = pathSegments.length >= 3 ? pathSegments[pathSegments.length - 2] : '-';
             }
 
-            let seriesName = seriesInfo.seriesName;
+            const hasSeriesFolder = pathSegments.length !== 1;
+            const seriesKana = hasSeriesFolder ? seriesInfo.seriesKana : '-';
+            const seriesPeriod = hasSeriesFolder ? seriesInfo.seriesPeriod : '-';
+            const seriesRating = hasSeriesFolder ? seriesInfo.seriesRating : '-';
+            const seriesName = hasSeriesFolder ? seriesInfo.seriesName : '-';
 
             const isForced = cachedItem && cachedItem.isSelect;
 
@@ -1253,13 +1257,13 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                                      cachedItem.fileMtime === fileMtime &&
                                      cachedItem.category === category &&
                                      cachedItem.folderName === folderName &&
-                                     cachedItem.seriesKana === seriesInfo.seriesKana &&
-                                     cachedItem.seriesPeriod === seriesInfo.seriesPeriod &&
-                                     cachedItem.seriesRating === seriesInfo.seriesRating &&
+                                     cachedItem.seriesKana === seriesKana &&
+                                     cachedItem.seriesPeriod === seriesPeriod &&
+                                     cachedItem.seriesRating === seriesRating &&
                                      cachedItem.seriesName === seriesName;
 
-            const needsFetchGenre = isAnimePath && (!cachedItem || !genre || isForced);
-            const needsFetchTid = isAnimePath && (!cachedItem || !tid || isForced);
+            const needsFetchGenre = hasSeriesFolder && isAnimePath && (!cachedItem || !genre || isForced);
+            const needsFetchTid = hasSeriesFolder && isAnimePath && (!cachedItem || !tid || isForced);
             const needsCheckStatus = !cachedItem || !playlistStatus;
 
             let resultItem;
@@ -1269,14 +1273,14 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                 resultItem = {
                     ...cachedItem,
                     folderName,
-                    seriesKana: seriesInfo.seriesKana,
-                    seriesPeriod: seriesInfo.seriesPeriod,
-                    seriesRating: seriesInfo.seriesRating,
+                    seriesKana,
+                    seriesPeriod,
+                    seriesRating,
                     seriesName
                 };
                 isUpdated = cachedItem.isUpdated || false;
             } else {
-                if (!isAnimePath) {
+                if (!isAnimePath || !hasSeriesFolder) {
                     genre = '-';
                     tid = '-';
                 } else {
@@ -1311,9 +1315,9 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                         cachedItem.titleName !== parsedTitle.titleName ||
                         cachedItem.seriesName !== seriesName ||
                         cachedItem.folderName !== folderName ||
-                        cachedItem.seriesKana !== seriesInfo.seriesKana ||
-                        cachedItem.seriesPeriod !== seriesInfo.seriesPeriod ||
-                        cachedItem.seriesRating !== seriesInfo.seriesRating ||
+                        cachedItem.seriesKana !== seriesKana ||
+                        cachedItem.seriesPeriod !== seriesPeriod ||
+                        cachedItem.seriesRating !== seriesRating ||
                         cachedItem.category !== category
                     );
                 }
@@ -1326,9 +1330,9 @@ ipcMain.handle('fast:syncDirectory', async (event, rootDir, existingItems = []) 
                     fileMtime,
                     tid,
                     category, 
-                    seriesKana: seriesInfo.seriesKana,
-                    seriesPeriod: seriesInfo.seriesPeriod,
-                    seriesRating: seriesInfo.seriesRating,
+                    seriesKana,
+                    seriesPeriod,
+                    seriesRating,
                     seriesName, 
                     genre,
                     id: `${seriesInfo.folderPath}__${filePath}`,
