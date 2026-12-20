@@ -218,6 +218,18 @@ function setupPlaylistEditDropdown(input, options) {
             });
         }
 
+        const rect = input.getBoundingClientRect();
+        const availableBelow = window.innerHeight - rect.bottom - 2;
+        const availableAbove = rect.top - 2;
+        const maxHeight = Math.min(220, availableBelow >= 220 || availableBelow >= availableAbove
+            ? availableBelow
+            : availableAbove);
+        list.style.left = `${rect.left}px`;
+        list.style.width = `${rect.width + 26}px`;
+        list.style.maxHeight = `${Math.max(28, maxHeight)}px`;
+        list.style.top = availableBelow >= 220 || availableBelow >= availableAbove
+            ? `${rect.bottom + 2}px`
+            : `${Math.max(2, rect.top - Math.max(28, maxHeight) - 2)}px`;
         list.hidden = false;
         toggle.setAttribute('aria-expanded', 'true');
     };
@@ -493,7 +505,7 @@ function openPlaylistEditDialog() {
     const dropdownCleanups = [
         setupPlaylistEditDropdown(categoryInput, categories),
         setupPlaylistEditDropdown(seriesKanaInput, PLAYLIST_EDIT_KANA_OPTIONS),
-        setupPlaylistEditDropdown($('#playlist-edit-series-rating'), PLAYLIST_EDIT_RATING_OPTIONS),
+        setupPlaylistEditDropdown(seriesRatingInput, PLAYLIST_EDIT_RATING_OPTIONS),
         setupPlaylistEditDropdown(titleKanaInput, PLAYLIST_EDIT_KANA_OPTIONS),
         setupPlaylistEditDropdown(titleRatingInput, PLAYLIST_EDIT_RATING_OPTIONS)
     ];
@@ -502,7 +514,7 @@ function openPlaylistEditDialog() {
         folderInput,
         seriesKanaInput,
         seriesPeriodInput,
-        $('#playlist-edit-series-rating'),
+        seriesRatingInput,
         seriesNameInput,
         titleKanaInput,
         titleDateInput,
