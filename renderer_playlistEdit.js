@@ -377,6 +377,7 @@ function setupPlaylistEditWindowControls(box) {
 }
 
 const PLAYLIST_EDIT_KANA_OPTIONS = [
+    '＠',
     'あ','い','う','え','お',
     'か','き','く','け','こ',
     'さ','し','す','せ','そ',
@@ -386,7 +387,7 @@ const PLAYLIST_EDIT_KANA_OPTIONS = [
     'ま','み','む','め','も',
     'や','ゆ','よ',
     'ら','り','る','れ','ろ',
-    'わ','を','ん','＠'
+    'わ','を','ん'
 ];
 
 const PLAYLIST_EDIT_RATING_OPTIONS = [
