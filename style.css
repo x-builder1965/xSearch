@@ -36,10 +36,11 @@
     --subtitle-bg-hover: rgb(59, 25, 68);
     --text-muted: #aaaaaab4;
     --sub-item-text: #b0bec5;
-    --playlist-edit-bg: #404040;
-    --playlist-edit-fieldset-bg: #3a3a3a;
-    --playlist-edit-input-bg: #353535;
-    --playlist-edit-input-selected-bg: #4a3a50;
+    --playlist-edit-bg: #2d2d2d;
+    --playlist-edit-fieldset-bg: #2d2d2d;
+    --playlist-edit-input-bg: #1e1e1e;
+    --playlist-edit-input-selected-bg: #323232;
+    --playlist-edit-list-bg: #323232;
 }
 /* ライトモード */
 [data-theme="light"] {
@@ -76,6 +77,7 @@
     --playlist-edit-fieldset-bg: #ffffff;
     --playlist-edit-input-bg: #f8f8f8;
     --playlist-edit-input-selected-bg: #e8d8ef;
+    --playlist-edit-list-bg: #f8f8f8;
 }
 
 /* 🔲全体共通🔲 */
@@ -1632,7 +1634,7 @@ caption {
     min-height: 28px;
     padding: 4px 8px;
     border: 0;
-    background: transparent;
+    background: var(--playlist-edit-list-bg);
     color: var(--text-color);
     text-align: left;
     cursor: pointer;
@@ -1714,8 +1716,7 @@ caption {
 
 .playlist-edit-combobox > input.playlist-edit-selected,
 .playlist-edit-combobox-toggle,
-.playlist-edit-combobox-list,
-.playlist-edit-combobox-option {
+.playlist-edit-combobox-list {
     background: var(--playlist-edit-input-bg);
 }
 
@@ -1773,6 +1774,10 @@ caption {
     border-bottom: 1px solid var(--border-color);
 }
 
+.playlist-edit-title-list td {
+    background: var(--playlist-edit-list-bg);
+}
+
 .playlist-edit-title-list th:nth-child(1),
 .playlist-edit-title-list td:nth-child(1),
 .playlist-edit-title-list th:nth-child(2),
@@ -1785,6 +1790,10 @@ caption {
 .playlist-edit-title-list tr.active {
     background: var(--select-color);
     color: var(--text-color);
+}
+
+.playlist-edit-title-list tr.active td {
+    background: var(--select-color);
 }
 
 .playlist-edit-title-list button[title="初期値に戻す"],
