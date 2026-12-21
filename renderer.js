@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.02.0';
+// version   = 'Ver3.03.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -200,6 +200,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerFilterClearBtnClick();
     // 📝（プレイリスト編集ボタン）ベントのリスナー登録
     registerPlaylistEditBtnClick();
+    // ↔️（プレイリスト更新ボタン）ベントのリスナー登録
+    registerPlaylistUpdateBtnClick();
     // ✨（AI検索ボタン）クリックイベントのリスナー登録
     registerFilterAiBtnClick();
     // リストの各見出し項目（th）の右クリックベントのリスナー登録
@@ -267,6 +269,16 @@ async function setupHTMLLoad() {
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = htmlText;
             const template = tempDiv.querySelector('#playlist-edit-template');
+            if (template) document.body.appendChild(template);
+        }
+
+        // プレイリスト更新ダイアログの読み込みと画面への反映
+        const playlistUpdateRes = await fetch('index_playlistUpdate.html');
+        if (playlistUpdateRes.ok) {
+            const htmlText = await playlistUpdateRes.text();
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = htmlText;
+            const template = tempDiv.querySelector('#playlist-update-template');
             if (template) document.body.appendChild(template);
         }
     } catch (error) {
@@ -1604,6 +1616,10 @@ function registerFilterClearBtnClick() {
 
 function registerPlaylistEditBtnClick() {
     document.getElementById('playlist-edit-btn')?.addEventListener('click', openPlaylistEditDialog);
+}
+
+function registerPlaylistUpdateBtnClick() {
+    document.getElementById('playlist-update-btn')?.addEventListener('click', openPlaylistUpdateDialog);
 }
 
 const RESIZABLE_PLAYLIST_COLUMNS = [0, 5, 6, 12];

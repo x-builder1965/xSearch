@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.02.0';
+ version   = 'Ver3.03.0';
  --------------------------------------------------------------------- -->
 <!DOCTYPE html>
 <html lang="ja" data-theme="dark">
@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="style_changelog.css">
     <link rel="stylesheet" href="style_dashboard.css">
     <link rel="stylesheet" href="style_playlistEdit.css">
+    <link rel="stylesheet" href="style_playlistUpdate.css">
     <script src="node_modules/chart.js/dist/chart.umd.js"></script>
 </head>
 <body>
@@ -47,6 +48,7 @@
                     <button id="save-btn" title="まとめて保存">💾</button>
                     <button id="play-btn" title="まとめて再生">📽️</button>
                     <button id="playlist-edit-btn" title="プレイリスト編集">📝</button>
+                    <button id="playlist-update-btn" title="プレイリスト更新">↔️</button>
                     <button id="player-config-btn" title="外部アプリ設定">⚙️</button>
                     <button id="import-btn" title="設定インポート">📥</button>
                     <button id="export-btn" title="設定エクスポート">📤</button>
@@ -145,6 +147,7 @@
     </div>
     <script src="renderer.js"></script>
     <script src="renderer_playlistEdit.js"></script>
+    <script src="renderer_playlistUpdate.js"></script>
     <script src="renderer_helpTable.js"></script>
     <script src="renderer_changelog.js"></script>
 </body>

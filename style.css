@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.02.0';
+ * version   = 'Ver3.03.0';
  * --------------------------------------------------------------------- */
 /* 🔲カラー設定🔲 */
 /* ダークモード（デフォルト） */
@@ -280,7 +280,7 @@ button.secondary {
     font-size: clamp(0.95rem, 0.9vw, 1.25rem);
 }
 #play-btn,
-#playlist-edit-btn,
+#playlist-update-btn,
 #player-config-btn {
     margin-right: 10px;
 }

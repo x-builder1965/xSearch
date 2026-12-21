@@ -1,0 +1,233 @@
+/* -- style_playlistUpdate.css ----------------------------------------
+ * copyright = 'Copyright © 2026- @x-builder, Japan';
+ * email     = 'x-builder@gmail.com';
+ * appName   = 'xSearch -プレイリスト検索-';
+ * version   = 'Ver3.03.0';
+ * --------------------------------------------------------------------- */
+:root {
+    --playlist-update-bg: #2d2d2d;
+    --playlist-update-list-bg: #323232;
+    --playlist-update-heading-bg: #762699;
+    --playlist-update-selected-bg: #593a67;
+    --playlist-update-hover-bg: #424242;
+    --playlist-update-input-bg: #1e1e1e;
+    --playlist-update-input-selected-bg: #323232;
+}
+[data-theme="light"] {
+    --playlist-update-bg: #ffffff;
+    --playlist-update-list-bg: #f8f8f8;
+    --playlist-update-heading-bg: #cfaaff;
+    --playlist-update-selected-bg: rgba(123, 30, 163, 0.2);
+    --playlist-update-hover-bg: #e5e5e5;
+    --playlist-update-input-bg: #f8f8f8;
+    --playlist-update-input-selected-bg: #e8d8ef;
+}
+.playlist-update-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+.playlist-update-box {
+    width: min(1180px, calc(100vw - 40px));
+    min-width: min(700px, calc(100vw - 24px));
+    height: min(820px, calc(100vh - 40px));
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    resize: both;
+    overflow: hidden;
+    background: var(--playlist-update-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.playlist-update-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: move;
+    user-select: none;
+}
+.playlist-update-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    padding: 10px 12px;
+}
+.playlist-update-fieldset {
+    margin: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--playlist-update-bg);
+}
+.playlist-update-media-fieldset legend button {
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+}
+.playlist-update-media-list,
+.playlist-update-result-list {
+    min-height: 0;
+    overflow: auto;
+}
+.playlist-update-media-list table,
+.playlist-update-result-list table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.playlist-update-media-list th,
+.playlist-update-result-list th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--playlist-update-heading-bg);
+}
+.playlist-update-media-list th,
+.playlist-update-media-list td,
+.playlist-update-result-list th,
+.playlist-update-result-list td {
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--playlist-update-list-bg);
+    text-align: left;
+}
+.playlist-update-media-list th:first-child,
+.playlist-update-media-list td:first-child,
+.playlist-update-media-list th:last-child,
+.playlist-update-media-list td:last-child,
+.playlist-update-result-list th:first-child,
+.playlist-update-result-list td:first-child,
+.playlist-update-result-list th:last-child,
+.playlist-update-result-list td:last-child {
+    text-align: center;
+}
+.playlist-update-media-list tr.active td,
+.playlist-update-result-list tr.active td {
+    background: var(--playlist-update-selected-bg);
+    font-weight: bold;
+}
+.playlist-update-media-list tr:hover td,
+.playlist-update-result-list tr:hover td {
+    background: var(--playlist-update-hover-bg);
+}
+.playlist-update-media-list tr.active:hover td,
+.playlist-update-result-list tr.active:hover td {
+    background: var(--playlist-update-selected-bg);
+}
+.playlist-update-media-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 6px;
+}
+.playlist-update-search-folder {
+    display: grid;
+    grid-template-columns: 12em minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+.playlist-update-result-fieldset {
+    flex: 1 1 220px;
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+}
+.playlist-update-result-list {
+    flex: 1 1 auto;
+}
+.playlist-update-edit-fieldset {
+    flex: 0 0 auto;
+}
+.playlist-update-edit-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.35fr 1.35fr 1fr;
+    gap: 8px;
+}
+.playlist-update-edit-panel {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+}
+.playlist-update-panel-title {
+    font-weight: bold;
+}
+.playlist-update-edit-panel label,
+.playlist-update-search-folder label {
+    display: grid;
+    gap: 4px;
+}
+.playlist-update-edit-panel input,
+.playlist-update-edit-panel textarea,
+.playlist-update-search-folder input,
+.playlist-update-media-list input {
+    min-height: 30px;
+    box-sizing: border-box;
+    background: var(--playlist-update-input-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 4px 6px;
+}
+.playlist-update-edit-panel textarea {
+    resize: vertical;
+    min-height: 72px;
+}
+.playlist-update-edit-panel input:focus,
+.playlist-update-edit-panel textarea:focus,
+.playlist-update-search-folder input:focus,
+.playlist-update-media-list input:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    background: var(--playlist-update-input-selected-bg);
+}
+.playlist-update-folder-row,
+.playlist-update-name-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3em;
+    align-items: end;
+    gap: 6px;
+}
+.playlist-update-meta-row {
+    display: grid;
+    grid-template-columns: 4em 8em 7em;
+    gap: 6px;
+}
+.playlist-update-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--border-color);
+}
+.playlist-update-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border-color);
+}
+.playlist-update-actions button,
+.playlist-update-media-actions button,
+.playlist-update-edit-panel button {
+    min-height: 30px;
+}
+@media (max-width: 950px) {
+    .playlist-update-edit-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
