@@ -1,6 +1,6 @@
 {
     "name": "xsearch",
-    "version": "3.01.0",
+    "version": "3.02.0",
     "description": "xSearch playlist search tool",
     "main": "main.js",
     "author": "x-builder",
@@ -39,6 +39,10 @@
             "main.js",
             "preload.js",
             "style.css",
+            "style_helpTable.css",
+            "style_changelog.css",
+            "style_dashboard.css",
+            "style_playlistEdit.css",
             "index.html",
             "index_helpTable.html",
             "index_changelog.html",

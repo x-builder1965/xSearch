@@ -1,0 +1,58 @@
+/* -- style_changelog.css --------------------------------------------------------
+ * copyright = 'Copyright © 2026- @x-builder, Japan';
+ * email     = 'x-builder@gmail.com';
+ * appName   = 'xSearch -プレイリスト検索-';
+ * version   = 'Ver3.02.0';
+ * --------------------------------------------------------------------- */
+/* 🔲修正履歴🔲 */
+.changelog-header {
+    background-color: var(--heading-color);
+    color: var(--text-color);
+    font-size: clamp(1.1rem, 1.4rem, 1.8rem);
+}
+.changelog-Content {
+    overflow-y: auto;
+    font-size: clamp(0.95rem, 1.2rem, 1.4rem);
+    color: var(--text-color);
+}
+.changelog-list {
+    list-style-type: none;
+    padding-left: 0;
+    margin: 0;
+}
+.changelog-list li {
+    margin-top: 0.2em;
+    border-bottom: 1px solid var(--border-color);
+    white-space: pre-wrap;
+    font-size: clamp(0.85rem, 1.0vw, 1.1rem);
+    line-height: 1.6;
+}
+.changelog-list li:hover {
+    background-color: var(--table-hover-bg);
+    transition: background-color 0.3s ease;
+}
+.changelog-list li.sub-title:hover {
+    background-color: var(--subtitle-bg-hover);
+    transition: background-color 0.3s ease;
+}
+.changelog-list .sub-title {
+    background-color: var(--subtitle-bg);
+}
+
+
+.changelog-Content::-webkit-scrollbar {
+    width: 8px;
+}
+
+.changelog-Content::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+
+.changelog-Content::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+}
+
+.changelog-Content::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}

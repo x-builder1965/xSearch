@@ -1,0 +1,107 @@
+/* -- style_helpTable.css --------------------------------------------------------
+ * copyright = 'Copyright © 2026- @x-builder, Japan';
+ * email     = 'x-builder@gmail.com';
+ * appName   = 'xSearch -プレイリスト検索-';
+ * version   = 'Ver3.02.0';
+ * --------------------------------------------------------------------- */
+/* 🔲ヘルプ🔲 */
+.help-table-container {
+    width: 100%;
+    margin: 0 auto;
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+    box-shadow: 0 0.6em 2em var(--table-shadow);
+    background-color: var(--table-bg);
+    font-size: clamp(0.75em, 0.9em, 1em);
+    font-weight: 400;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    max-width: none;
+    height: calc(96vh - 7em);
+}
+.colgroup col:nth-child(1) { width: 23%; }
+.colgroup col:nth-child(2) { width: 9%; }
+.colgroup col:nth-child(3) { width: 9%; }
+.colgroup col:nth-child(4) { width: 18%; }
+.colgroup col:nth-child(5) { width: auto; }
+.header-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.body-table {
+    flex: 1;
+    overflow-y: auto;
+    display: block;
+}
+.body-table .sub-title {
+    background-color: var(--subtitle-bg);
+    line-height: 1.1em;
+}
+.body-table::-webkit-scrollbar {
+    width: 8px;
+}
+.body-table::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+.body-table::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+}
+.body-table::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+.body-table tr:hover {
+    background-color: var(--table-hover-bg);
+    transition: background-color 0.3s ease;
+}
+.header-table th {
+    background-color: var(--heading-color);
+    color: var(--text-color);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.5em;
+    text-align: center;
+    border-bottom: 1px solid var(--border-color);
+    white-space: normal;
+    word-wrap: break-word;
+    font-size: clamp(0.95em, 1.2em, 1.4em);
+    line-height: 1.2;
+}
+.body-table td {
+    padding: 0.5em 0.8em;
+    text-align: center;
+    border-bottom: 1px solid var(--border-color);
+    white-space: normal;
+    word-wrap: break-word;
+    font-size: clamp(0.9em, 1.2em, 1.35em);
+    color: var(--text-color);
+}
+.body-table td:nth-child(1) {
+    text-align: left;
+    font-weight: 600;
+}
+.body-table td:nth-child(2) {
+    font-size: clamp(1.1em, 1.4em, 1.6em);
+}
+.body-table td:nth-child(5) {
+    text-align: left;
+    font-size: clamp(0.9em, 1.1em, 1.2em);
+}
+.body-table td.no-data {
+    color: var(--text-muted);
+}
+caption {
+    caption-side: top;
+    font-size: clamp(1em, 1.25em, 1.5em);
+    color: var(--text-muted);
+    font-weight: 100;
+    text-align: center;
+    padding: 0.6em;
+    background-color: var(--table-bg);
+    line-height: 1.3;
+}
+.icon {
+    font-size: clamp(1.1em, 1.4em, 1.6em);
+}
+
