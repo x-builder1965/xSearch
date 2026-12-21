@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.01.0';
+// version   = 'Ver3.02.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -210,14 +210,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerToastMessageMouseenter();
     // トースターマウスリーヴイベントのリスナー登録
     registerToastMessageMouseleave();
-    // アプリタイトルクリックイベントのリスナー登録
-    registerAppTitleClick();
-    // バージョンクリックイベントのリスナー登録
-    registerVerTitleClick();
-    // ❌ヘルプのクローズクリックイベントのリスナー登録
-    registerHelpCloseBtnClick();
-    // ❌修正履歴のクローズクリックイベントのリスナー登録
-    registerChangelogCloseBtnClick();
     // ダッシュボード切替のクリックイベントのリスナー登録
     registerViewToggleEvents();
     // シリーズツリーの表示・リサイズ・選択イベントのリスナー登録
@@ -253,82 +245,12 @@ function setupChartJpLoad() {
 async function setupHTMLLoad() {
     // 初期化処理 (HTML読み込み & 設定値反映)
     try {
-        const helpTableContainer = document.getElementById('helpTableContainer');
-        const appConfigContainer = document.getElementById('appConfigContainer');
-        const changelogContent = document.getElementById('changelogContent');
+        await Promise.all([
+            setupHelpTableLoad(),
+            setupChangelogLoad()
+        ]);
 
-        // [処理1] index_helpTable.html の読み込みと流し込み
-        const helpRes = await fetch('index_helpTable.html');
-        if (helpRes.ok) {
-            const helpHtmlText = await helpRes.text();
-            // 取得したHTMLをhelpTableContainerへ挿入
-            if (helpTableContainer) {
-                helpTableContainer.innerHTML = helpHtmlText;
-            }
-        }
-
-        // [処理2] index_changelog.html の読み込みと流し込み
-        const changelogRes = await fetch('index_changelog.html');
-        if (changelogRes.ok) {
-            const changelogHtmlText = await changelogRes.text();
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = changelogHtmlText;
-
-            // appConfig を appConfigContainer に差し込む
-            const appConfigEl = tempDiv.querySelector('#appConfig');
-            if (appConfigEl && appConfigContainer) {
-                appConfigContainer.appendChild(appConfigEl);
-            }
-
-            // changelog-list を changelogContent に差し込む
-            const changelogListEl = tempDiv.querySelector('.changelog-list');
-            if (changelogListEl && changelogContent) {
-                changelogContent.appendChild(changelogListEl);
-            }
-        }
-
-        // [処理3] appConfig の読み込みと画面への反映
-        const appConfig = document.getElementById('appConfig');
-        const appTitle = document.querySelector('.app-title');
-        const verTitle = document.querySelector('.ver-title');
-        const helpContainer = document.querySelector('.help-container');
-        const helpTitle = helpContainer?.querySelector('h1');
-        const changelogContainer = document.querySelector('.changelog-container');
-        const changelogTitle = changelogContainer?.querySelector('h1');
-        const copyrightText = document.querySelector('.copyright-text');
-        const emailText = document.querySelector('.email-text');
-        if (appConfig) {
-            // dataset 経由で data-* 属性の値を取得
-            const appName = appConfig.dataset.appName || '';
-            const version = appConfig.dataset.version || '';
-
-            // 設定１: タイトル部分の設定 (アイコン画像 + appName, verTitle)
-            if (appTitle) {
-                appTitle.innerHTML = `
-                    <img src="xSearch.ico" alt="xSearch Icon" class="title-icon">
-                    ${appName}
-                `;
-            }
-            if (verTitle) {
-                verTitle.textContent = `${version}`;
-            }
-
-            // 設定２: ヘルプ画面の <h1> 設定 (appName + ' ' + version)
-            if (helpTitle) {
-                helpTitle.textContent = `${appName} ${version} ヘルプ`;
-            }
-
-            // 設定３: 修正履歴画面の <h1> 設定 (appName + ' ' + version)
-            if (changelogTitle) {
-                changelogTitle.textContent = `${appName} ${version} 修正履歴`;
-            }
-
-            // dataset 経由で data-* 属性の値を取得
-            if (copyrightText) copyrightText.textContent = appConfig.dataset.copyright || '';
-            if (emailText) emailText.textContent = appConfig.dataset.email || '';
-        }
-
-        // [処理4] ダッシュボード の読み込みと画面への反映
+        // ダッシュボードの読み込みと画面への反映
         const res = await fetch('index_dashboard.html');
         if (res.ok) {
             const htmlText = await res.text();
@@ -338,7 +260,7 @@ async function setupHTMLLoad() {
             }
         }
 
-        // [処理5] プレイリスト編集ダイアログ の読み込みと画面への反映
+        // プレイリスト編集ダイアログの読み込みと画面への反映
         const playlistEditRes = await fetch('index_playlistEdit.html');
         if (playlistEditRes.ok) {
             const htmlText = await playlistEditRes.text();
@@ -1976,54 +1898,6 @@ function registerToastMessageMouseleave() {
                 hideToast();
             }, toastRemainingTime);
         }
-    });
-}
-
-// アプリタイトルクリックイベントのリスナー登録
-function registerAppTitleClick() {
-    const appTitle = document.querySelector('.app-title');
-    appTitle?.addEventListener('click', () => {
-        const mainContainer = document.querySelector('.main-container');
-        const changelogContainer = document.querySelector('.changelog-container');
-        const helpContainer = document.querySelector('.help-container');
-        if (mainContainer) mainContainer.style.display = 'none';
-        if (changelogContainer) changelogContainer.style.display = 'none';
-        if (helpContainer) helpContainer.style.display = 'flex';
-    });
-}
-
-// バージョンクリックイベントのリスナー登録
-function registerVerTitleClick() {
-    const verTitle = document.querySelector('.ver-title');
-    verTitle?.addEventListener('click', () => {
-        const mainContainer = document.querySelector('.main-container');
-        const changelogContainer = document.querySelector('.changelog-container');
-        const helpContainer = document.querySelector('.help-container');
-        if (mainContainer) mainContainer.style.display = 'none';
-        if (helpContainer) helpContainer.style.display = 'none';
-        if (changelogContainer) changelogContainer.style.display = 'flex';
-    });
-}
-
-// ❌ヘルプのクローズクリックイベントのリスナー登録
-function registerHelpCloseBtnClick() {
-    const helpCloseBtn = document.getElementById('helpCloseBtn');
-    helpCloseBtn?.addEventListener('click', () => {
-        const mainContainer = document.querySelector('.main-container');
-        const helpContainer = document.querySelector('.help-container');
-        if (mainContainer) mainContainer.style.display = 'flex';
-        if (helpContainer) helpContainer.style.display = 'none';
-    });
-}
-
-// ❌修正履歴のクローズクリックイベントのリスナー登録
-function registerChangelogCloseBtnClick() {
-    const changelogCloseBtn = document.getElementById('changelogCloseBtn');
-    changelogCloseBtn?.addEventListener('click', () => {
-        const mainContainer = document.querySelector('.main-container');
-        const changelogContainer = document.querySelector('.changelog-container');
-        if (mainContainer) mainContainer.style.display = 'flex';
-        if (changelogContainer) changelogContainer.style.display = 'none';
     });
 }
 

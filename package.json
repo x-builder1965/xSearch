@@ -47,6 +47,8 @@
             "index_helpTable.html",
             "index_changelog.html",
             "index_dashboard.html",
+            "index_helpTable.js",
+            "index_changelog.js",
             "renderer.js",
             "renderer_dashboard.js",
             "index_playlistEdit.html",

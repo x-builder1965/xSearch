@@ -1089,7 +1089,7 @@ D:\PlayList                        ← 検索ベースフォルダー
 
 ---
 
-## 2026-12-19 Ver3.02.0 style.cssを各html別に分割。
+## 2026-12-19 Ver3.02.0 renderer.js、style.cssを各html別に分割。
 
 ---
 
