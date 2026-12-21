@@ -41,6 +41,9 @@
     --playlist-edit-input-bg: #1e1e1e;
     --playlist-edit-input-selected-bg: #323232;
     --playlist-edit-list-bg: #323232;
+    --playlist-edit-list-heading-bg: #762699;
+    --playlist-edit-list-selected-bg: #593a67;
+    --playlist-edit-list-hover-bg: #424242;
 }
 /* ライトモード */
 [data-theme="light"] {
@@ -78,6 +81,9 @@
     --playlist-edit-input-bg: #f8f8f8;
     --playlist-edit-input-selected-bg: #e8d8ef;
     --playlist-edit-list-bg: #f8f8f8;
+    --playlist-edit-list-heading-bg: #cfaaff;
+    --playlist-edit-list-selected-bg: rgba(123, 30, 163, 0.2);
+    --playlist-edit-list-hover-bg: #e5e5e5;
 }
 
 /* 🔲全体共通🔲 */
@@ -1764,7 +1770,7 @@ caption {
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--heading-color);
+    background: var(--playlist-edit-list-heading-bg);
     color: var(--text-color);
 }
 
@@ -1788,12 +1794,21 @@ caption {
 }
 
 .playlist-edit-title-list tr.active {
-    background: var(--select-color);
+    background: var(--playlist-edit-list-selected-bg);
     color: var(--text-color);
 }
 
 .playlist-edit-title-list tr.active td {
-    background: var(--select-color);
+    background: var(--playlist-edit-list-selected-bg);
+    font-weight: bold;
+}
+
+.playlist-edit-title-list tr:hover td {
+    background: var(--playlist-edit-list-hover-bg);
+}
+
+.playlist-edit-title-list tr.active:hover td {
+    background: var(--playlist-edit-list-selected-bg);
 }
 
 .playlist-edit-title-list button[title="初期値に戻す"],
