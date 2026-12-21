@@ -4,6 +4,7 @@
  * appName   = 'xSearch -プレイリスト検索-';
  * version   = 'Ver3.02.0';
  * --------------------------------------------------------------------- */
+/* 🔲プレイリスト編集ダイアログ🔲 */
 :root {
     --playlist-edit-bg: #2d2d2d;
     --playlist-edit-fieldset-bg: #2d2d2d;

@@ -1,10 +1,9 @@
-// -- index_helpTable.js ----------------------------------------------
+// -- renderer_helpTable.js --------------------------------------------
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
 // version   = 'Ver3.02.0';
 // ---------------------------------------------------------------------
-
 async function setupHelpTableLoad() {
     const response = await fetch('index_helpTable.html');
     if (response.ok) {

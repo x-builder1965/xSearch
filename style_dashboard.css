@@ -4,7 +4,7 @@
  * appName   = 'xSearch -プレイリスト検索-';
  * version   = 'Ver3.02.0';
  * --------------------------------------------------------------------- */
-/* 🔲ダッシュボードパネル🔲 */
+/* 🔲ダッシュボード🔲 */
 #dashboard-view-container {
     display: flex;
     flex-direction: column;

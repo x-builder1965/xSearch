@@ -1,10 +1,9 @@
-// -- index_changelog.js ----------------------------------------------
+// -- renderer_changelog.js --------------------------------------------
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
 // version   = 'Ver3.02.0';
 // ---------------------------------------------------------------------
-
 async function setupChangelogLoad() {
     const response = await fetch('index_changelog.html');
     if (response.ok) {
