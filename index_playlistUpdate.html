@@ -9,35 +9,41 @@
     <div class="playlist-update-body">
         <fieldset class="playlist-update-fieldset playlist-update-media-fieldset">
             <legend>
-                <button id="playlist-update-media-toggle" type="button" title="メディア検索フォルダを折りたたむ">🔽 【メディア検索フォルダ】</button>
+                <button id="playlist-update-media-toggle" type="button" title="メディア検索フォルダを折りたたむ">【メディア検索フォルダ】 🔽</button>
             </legend>
             <div id="playlist-update-media-content">
                 <div class="playlist-update-media-list">
                     <table>
                         <thead>
                             <tr>
-                                <th>選択</th>
+                                <th><input id="playlist-update-media-select-all" type="checkbox" title="全選択/全解除" aria-label="メディア検索フォルダ全選択/全解除"></th>
                                 <th>分類</th>
                                 <th>フォルダ</th>
                                 <th>拡張子</th>
-                                <th>削除</th>
+                                <th><button id="playlist-update-media-delete-all" type="button" title="メディア検索フォルダを全件削除" aria-label="メディア検索フォルダを全件削除">🗑</button></th>
                             </tr>
                         </thead>
                         <tbody id="playlist-update-media-rows"></tbody>
                     </table>
                 </div>
                 <div class="playlist-update-media-actions">
-                    <button id="playlist-update-media-up" type="button" title="選択行を上へ">▲</button>
-                    <button id="playlist-update-media-down" type="button" title="選択行を下へ">▼</button>
-                    <button id="playlist-update-media-add" type="button" title="行を追加">➕</button>
+                    <button id="playlist-update-media-up" type="button" title="選択行を上へ">▲行移動</button>
+                    <button id="playlist-update-media-down" type="button" title="選択行を下へ">▼行移動</button>
+                    <button id="playlist-update-media-add" type="button" title="行を追加">＋行追加</button>
+                </div>
+                <div class="playlist-update-media-edit">
+                    <input id="playlist-update-media-category" type="text" aria-label="分類" placeholder="分類">
+                    <input id="playlist-update-media-folder" type="text" aria-label="フォルダ" placeholder="フォルダ">
+                    <button id="playlist-update-media-folder-select" type="button" title="フォルダ選択">📁</button>
+                    <input id="playlist-update-media-extension" type="text" aria-label="拡張子" placeholder="拡張子">
                 </div>
             </div>
         </fieldset>
 
-        <div class="playlist-update-search-folder">
-            <label>【プレイリスト検索フォルダ】</label>
-            <input id="playlist-update-root" type="text" readonly>
-        </div>
+        <fieldset class="playlist-update-fieldset playlist-update-search-folder">
+            <legend>【プレイリスト検索フォルダ】</legend>
+            <input id="playlist-update-root" type="text" readonly aria-label="検索フォルダ">
+        </fieldset>
 
         <fieldset class="playlist-update-fieldset playlist-update-result-fieldset">
             <legend>【比較結果リスト】</legend>
@@ -52,7 +58,7 @@
                             <th>シリーズ</th>
                             <th>タイトル</th>
                             <th>メディア</th>
-                            <th>取消</th>
+                            <th><button id="playlist-update-result-cancel-all" type="button" title="比較結果の全行取消" aria-label="比較結果の全行取消">↩️</button></th>
                         </tr>
                     </thead>
                     <tbody id="playlist-update-result-rows"></tbody>
@@ -63,41 +69,27 @@
         <fieldset class="playlist-update-fieldset playlist-update-edit-fieldset">
             <legend>【比較結果リスト編集】</legend>
             <div class="playlist-update-edit-grid">
-                <div class="playlist-update-edit-panel">
-                    <div class="playlist-update-panel-title">分類</div>
-                    <label>処理 <input id="playlist-update-operation" type="text" readonly></label>
-                    <label>分類 <input id="playlist-update-category" type="text"></label>
-                    <div class="playlist-update-folder-row">
-                        <label>フォルダ <input id="playlist-update-folder" type="text"></label>
-                        <button id="playlist-update-folder-select" type="button" title="フォルダ選択">📁</button>
-                    </div>
+                <div class="playlist-update-edit-panel playlist-update-category-row">
+                    <input id="playlist-update-operation" type="text" readonly aria-label="処理">
+                    <input id="playlist-update-category" type="text" aria-label="分類">
+                    <input id="playlist-update-folder" type="text" aria-label="フォルダ">
+                    <button id="playlist-update-folder-select" type="button" title="フォルダ選択">📁</button>
                 </div>
-                <div class="playlist-update-edit-panel">
-                    <div class="playlist-update-panel-title">シリーズ</div>
-                    <div class="playlist-update-meta-row">
-                        <label>50音 <input id="playlist-update-series-kana" type="text"></label>
-                        <label>放映期間 <input id="playlist-update-series-period" type="text" placeholder="202601～202612"></label>
-                        <label>評価 <input id="playlist-update-series-rating" type="text" placeholder="★★★☆☆"></label>
-                    </div>
-                    <div class="playlist-update-name-row">
-                        <label>シリーズ <input id="playlist-update-series-name" type="text"></label>
-                        <button id="playlist-update-series-auto" type="button" title="自動編集">📝</button>
-                    </div>
+                <div class="playlist-update-edit-panel playlist-update-series-row">
+                    <input id="playlist-update-series-kana" type="text" aria-label="シリーズ50音" placeholder="50音">
+                    <input id="playlist-update-series-period" type="text" aria-label="シリーズ放映期間" placeholder="放映期間">
+                    <input id="playlist-update-series-rating" type="text" aria-label="シリーズ評価" placeholder="評価">
+                    <input id="playlist-update-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
+                    <button id="playlist-update-series-auto" type="button" title="自動編集">📝</button>
                 </div>
-                <div class="playlist-update-edit-panel">
-                    <div class="playlist-update-panel-title">タイトル</div>
-                    <div class="playlist-update-meta-row">
-                        <label>50音 <input id="playlist-update-title-kana" type="text"></label>
-                        <label>放映年月 <input id="playlist-update-title-date" type="text" placeholder="202602"></label>
-                        <label>評価 <input id="playlist-update-title-rating" type="text" placeholder="★★★☆☆"></label>
-                    </div>
-                    <label>タイトル <input id="playlist-update-title-name" type="text"></label>
+                <div class="playlist-update-edit-panel playlist-update-title-row">
+                    <input id="playlist-update-title-kana" type="text" aria-label="タイトル50音" placeholder="50音">
+                    <input id="playlist-update-title-date" type="text" aria-label="タイトル放映年月" placeholder="放映年月">
+                    <input id="playlist-update-title-rating" type="text" aria-label="タイトル評価" placeholder="評価">
+                    <input id="playlist-update-title-name" type="text" aria-label="タイトル" placeholder="タイトル">
                 </div>
                 <div class="playlist-update-edit-panel playlist-update-content-panel">
-                    <div class="playlist-update-panel-title">プレイリスト内容</div>
-                    <label>メディアパス
-                        <textarea id="playlist-update-media-path" rows="4" readonly></textarea>
-                    </label>
+                    <textarea id="playlist-update-media-path" rows="2" readonly aria-label="メディアパス"></textarea>
                 </div>
             </div>
         </fieldset>

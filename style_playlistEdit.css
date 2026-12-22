@@ -200,11 +200,30 @@
     z-index: 100;
     max-height: 220px;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--playlist-edit-list-hover-bg) var(--playlist-edit-input-bg);
     padding: 3px;
     border: 1px solid var(--border-color);
     border-radius: 4px;
     background: var(--playlist-edit-input-bg);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.playlist-edit-combobox-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.playlist-edit-combobox-list::-webkit-scrollbar-track {
+    background: var(--playlist-edit-input-bg);
+}
+
+.playlist-edit-combobox-list::-webkit-scrollbar-thumb {
+    background: var(--playlist-edit-list-hover-bg);
+    border-radius: 4px;
+}
+
+.playlist-edit-combobox-list::-webkit-scrollbar-thumb:hover {
+    background: var(--playlist-edit-input-selected-bg);
 }
 
 .playlist-edit-combobox-list[hidden] {

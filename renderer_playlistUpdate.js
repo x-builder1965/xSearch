@@ -35,6 +35,13 @@ function openPlaylistUpdateDialog() {
         { selected: false, operation: '変更なし', category: 'ドラマ', folder: '作品名', series: 'た_202201～202212_★★★★☆_作品名', title: '202203_★★★★☆_第01話', media: 'H:\\Media\\ドラマ\\作品名\\第01話.mp4', active: false }
     ];
 
+    function updateMediaSelectAll() {
+        const selectAll = $('playlist-update-media-select-all');
+        const selectedCount = mediaItems.filter(item => item.selected).length;
+        selectAll.checked = mediaItems.length > 0 && selectedCount === mediaItems.length;
+        selectAll.indeterminate = selectedCount > 0 && selectedCount < mediaItems.length;
+    }
+
     function renderMediaRows() {
         mediaRows.innerHTML = '';
         mediaItems.forEach((item, index) => {
@@ -42,26 +49,14 @@ function openPlaylistUpdateDialog() {
             if (item.active) tr.classList.add('active');
             tr.innerHTML = `
                 <td><input type="checkbox" ${item.selected ? 'checked' : ''} aria-label="検索対象"></td>
-                <td><input type="text" value="${item.category}" aria-label="分類"></td>
-                <td><input type="text" value="${item.folder}" aria-label="フォルダ"><button type="button" title="フォルダ選択">📁</button></td>
-                <td><input type="text" value="${item.extension}" aria-label="拡張子"></td>
+                <td>${item.category}</td>
+                <td>${item.folder}</td>
+                <td>${item.extension}</td>
                 <td><button type="button" title="行削除">🗑️</button></td>`;
             const checks = tr.querySelectorAll('input[type="checkbox"]');
-            checks[0].addEventListener('change', event => { item.selected = event.target.checked; });
-            tr.querySelectorAll('td:nth-child(2) input, td:nth-child(3) input, td:nth-child(4) input').forEach((input, fieldIndex) => {
-                input.addEventListener('input', () => {
-                    if (fieldIndex === 0) item.category = input.value;
-                    else if (fieldIndex === 1) item.folder = input.value;
-                    else item.extension = input.value;
-                });
-            });
-            tr.querySelector('td:nth-child(3) button').addEventListener('click', async () => {
-                const selected = await window.api.openDirectory();
-                if (selected) {
-                    const input = tr.querySelector('td:nth-child(3) input');
-                    input.value = selected;
-                    item.folder = selected;
-                }
+            checks[0].addEventListener('change', event => {
+                item.selected = event.target.checked;
+                updateMediaSelectAll();
             });
             tr.querySelector('td:last-child button').addEventListener('click', () => {
                 mediaItems.splice(index, 1);
@@ -72,13 +67,20 @@ function openPlaylistUpdateDialog() {
                 mediaItems.forEach(row => row.active = false);
                 item.active = true;
                 renderMediaRows();
+                $('playlist-update-media-category').value = item.category;
+                $('playlist-update-media-folder').value = item.folder;
+                $('playlist-update-media-extension').value = item.extension;
             });
             mediaRows.appendChild(tr);
         });
+        updateMediaSelectAll();
     }
 
     function applyResultToEdit(item) {
-        $('playlist-update-operation').value = item.operation;
+        const operationInput = $('playlist-update-operation');
+        operationInput.value = item.operation;
+        operationInput.classList.toggle('playlist-update-operation-add', item.operation === '追加');
+        operationInput.classList.toggle('playlist-update-operation-delete', item.operation === '削除');
         $('playlist-update-category').value = item.category;
         $('playlist-update-folder').value = item.folder;
         $('playlist-update-series-kana').value = 'あ';
@@ -99,13 +101,17 @@ function openPlaylistUpdateDialog() {
             if (item.active) tr.classList.add('active');
             tr.innerHTML = `
                 <td><input type="checkbox" ${item.selected ? 'checked' : ''}></td>
-                <td>${item.operation}</td>
+                <td class="playlist-update-operation-cell"></td>
                 <td>${item.category}</td>
                 <td>${item.folder}</td>
                 <td><select aria-label="シリーズ選択"><option>${item.series}</option></select></td>
                 <td><select aria-label="タイトル選択"><option>${item.title}</option></select></td>
                 <td title="${item.media}">${item.media}</td>
                 <td><button type="button" title="取消">↩️</button></td>`;
+            const operationCell = tr.querySelector('.playlist-update-operation-cell');
+            operationCell.textContent = item.operation;
+            if (item.operation === '追加') operationCell.classList.add('playlist-update-operation-add');
+            if (item.operation === '削除') operationCell.classList.add('playlist-update-operation-delete');
             tr.querySelector('input[type="checkbox"]').addEventListener('change', event => {
                 item.selected = event.target.checked;
             });
@@ -113,6 +119,7 @@ function openPlaylistUpdateDialog() {
                 item.operation = '変更なし';
                 item.selected = false;
                 renderResultRows();
+                if (item.active) applyResultToEdit(item);
                 $('playlist-update-status-message').textContent = '選択行の変更を取り消しました。';
             });
             tr.addEventListener('click', event => {
@@ -129,6 +136,45 @@ function openPlaylistUpdateDialog() {
     renderMediaRows();
     renderResultRows();
     applyResultToEdit(resultItems[0]);
+    const mediaCategoryInput = $('playlist-update-media-category');
+    const resultCategoryInput = $('playlist-update-category');
+    mediaCategoryInput.value = mediaItems[0].category;
+    $('playlist-update-media-folder').value = mediaItems[0].folder;
+    $('playlist-update-media-extension').value = mediaItems[0].extension;
+
+    const categories = [...new Set(appState.rawItems.map(item => item.category).filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right, 'ja'));
+    const dropdownCleanups = [
+        setupPlaylistEditDropdown(mediaCategoryInput, categories),
+        setupPlaylistEditDropdown(resultCategoryInput, categories),
+        setupPlaylistEditDropdown($('playlist-update-series-kana'), PLAYLIST_EDIT_KANA_OPTIONS),
+        setupPlaylistEditDropdown($('playlist-update-series-rating'), PLAYLIST_EDIT_RATING_OPTIONS),
+        setupPlaylistEditDropdown($('playlist-update-title-kana'), PLAYLIST_EDIT_KANA_OPTIONS),
+        setupPlaylistEditDropdown($('playlist-update-title-rating'), PLAYLIST_EDIT_RATING_OPTIONS)
+    ];
+
+    for (const [id, field] of [
+        ['playlist-update-media-category', 'category'],
+        ['playlist-update-media-folder', 'folder'],
+        ['playlist-update-media-extension', 'extension']
+    ]) {
+        $(id).addEventListener('input', event => {
+            const item = mediaItems.find(row => row.active);
+            if (!item) return;
+            item[field] = event.target.value;
+            renderMediaRows();
+        });
+    }
+    $('playlist-update-media-folder-select').addEventListener('click', async () => {
+        const selected = await window.api.openDirectory();
+        if (!selected) return;
+        $('playlist-update-media-folder').value = selected;
+        const item = mediaItems.find(row => row.active);
+        if (item) {
+            item.folder = selected;
+            renderMediaRows();
+        }
+    });
 
     box.style.cursor = '';
     const header = box.querySelector('.playlist-update-header');
@@ -158,7 +204,7 @@ function openPlaylistUpdateDialog() {
         const content = $('playlist-update-media-content');
         const hidden = content.hidden;
         content.hidden = !hidden;
-        event.currentTarget.textContent = hidden ? '🔽 メディア検索フォルダ' : '▶️ メディア検索フォルダ';
+        event.currentTarget.textContent = hidden ? '【メディア検索フォルダ】 🔽' : '【メディア検索フォルダ】 ▶️';
     });
     $('playlist-update-media-add').addEventListener('click', () => {
         mediaItems.forEach(item => item.active = false);
@@ -186,17 +232,43 @@ function openPlaylistUpdateDialog() {
         resultItems.forEach(item => item.selected = event.target.checked);
         renderResultRows();
     });
+    $('playlist-update-result-cancel-all').addEventListener('click', () => {
+        resultItems.forEach(item => {
+            item.operation = '変更なし';
+            item.selected = false;
+        });
+        $('playlist-update-select-all').checked = false;
+        renderResultRows();
+        const activeItem = resultItems.find(item => item.active);
+        if (activeItem) applyResultToEdit(activeItem);
+        $('playlist-update-status-message').textContent = '比較結果リストの全行の変更を取り消しました。';
+    });
+    $('playlist-update-media-select-all').addEventListener('change', event => {
+        mediaItems.forEach(item => item.selected = event.target.checked);
+        renderMediaRows();
+    });
+    $('playlist-update-media-delete-all').addEventListener('click', () => {
+        mediaItems.splice(0, mediaItems.length);
+        renderMediaRows();
+        $('playlist-update-media-category').value = '';
+        $('playlist-update-media-folder').value = '';
+        $('playlist-update-media-extension').value = '';
+    });
+    const closeDialog = () => {
+        dropdownCleanups.forEach(cleanup => cleanup());
+        overlay.remove();
+    };
     $('playlist-update-compare').addEventListener('click', () => {
         $('playlist-update-status-message').textContent = `比較完了：追加 1件、削除 1件、変更なし 1件（仮データ）`;
     });
-    $('playlist-update-cancel').addEventListener('click', () => overlay.remove());
+    $('playlist-update-cancel').addEventListener('click', closeDialog);
     overlay.addEventListener('click', event => {
-        if (event.target === overlay) overlay.remove();
+        if (event.target === overlay) closeDialog();
     });
     $('playlist-update-apply').addEventListener('click', () => {
         const count = resultItems.filter(item => item.selected).length;
         $('playlist-update-status-message').textContent = `${count}件の差分を確定しました。（仮実装）`;
         if (typeof showToast === 'function') showToast(`プレイリスト更新（仮）: ${count}件`);
-        overlay.remove();
+        closeDialog();
     });
 }
