@@ -1,0 +1,24 @@
+.playlist-update-media-list th:first-child,
+.playlist-update-media-list td:first-child,
+.playlist-update-result-list th:first-child,
+.playlist-update-result-list td:first-child {
+    width: 3em;
+    min-width: 3em;
+    max-width: 3em;
+    text-align: center;
+}
+.playlist-update-media-list th:last-child,
+.playlist-update-media-list td:last-child,
+.playlist-update-result-list th:last-child,
+.playlist-update-result-list td:last-child {
+    width: 4em;
+    min-width: 4em;
+    max-width: 4em;
+    text-align: center;
+}
+.playlist-update-media-list th:last-child button,
+.playlist-update-result-list th:last-child button {
+    display: block;
+    margin: 0 auto;
+    text-align: center;
+}

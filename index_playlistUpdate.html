@@ -5,13 +5,14 @@
  version   = 'Ver3.03.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-update-template">
-    <div class="playlist-update-header"><strong>プレイリスト更新</strong></div>
+    <div class="playlist-update-header">
+        <strong>プレイリスト更新</strong>
+        <button id="playlist-update-media-toggle" type="button" aria-expanded="true" aria-controls="playlist-update-media-content" title="メディア検索フォルダを折りたたむ">⚙️</button>
+    </div>
     <div class="playlist-update-body">
-        <fieldset class="playlist-update-fieldset playlist-update-media-fieldset">
-            <legend>
-                <button id="playlist-update-media-toggle" type="button" title="メディア検索フォルダを折りたたむ">【メディア検索フォルダ】 🔽</button>
-            </legend>
-            <div id="playlist-update-media-content">
+        <div id="playlist-update-media-content">
+            <fieldset class="playlist-update-fieldset playlist-update-media-fieldset">
+                <legend>【メディア検索フォルダ】</legend>
                 <div class="playlist-update-media-list">
                     <table>
                         <thead>
@@ -37,16 +38,16 @@
                     <button id="playlist-update-media-folder-select" type="button" title="フォルダ選択">📁</button>
                     <input id="playlist-update-media-extension" type="text" aria-label="拡張子" placeholder="拡張子">
                 </div>
-            </div>
-        </fieldset>
+            </fieldset>
 
-        <fieldset class="playlist-update-fieldset playlist-update-search-folder">
-            <legend>【プレイリスト検索フォルダ】</legend>
-            <input id="playlist-update-root" type="text" readonly aria-label="検索フォルダ">
-        </fieldset>
+            <fieldset class="playlist-update-fieldset playlist-update-search-folder">
+                <legend>【プレイリスト検索フォルダ】</legend>
+                <input id="playlist-update-root" type="text" readonly aria-label="検索フォルダ">
+            </fieldset>
+        </div>
 
         <fieldset class="playlist-update-fieldset playlist-update-result-fieldset">
-            <legend>【比較結果リスト】</legend>
+            <legend>【比較結果】</legend>
             <div class="playlist-update-result-list">
                 <table>
                     <thead>
@@ -67,7 +68,6 @@
         </fieldset>
 
         <fieldset class="playlist-update-fieldset playlist-update-edit-fieldset">
-            <legend>【比較結果リスト編集】</legend>
             <div class="playlist-update-edit-grid">
                 <div class="playlist-update-edit-panel playlist-update-category-row">
                     <input id="playlist-update-operation" type="text" readonly aria-label="処理">
