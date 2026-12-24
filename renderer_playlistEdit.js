@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.01.0';
+// version   = 'Ver3.04.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -772,7 +772,7 @@ function openPlaylistEditDialog() {
                 name: row.item.titleName || ''
             };
             row.changeChecked = false;
-            row.changeManuallySet = true;
+            row.changeManuallySet = false; // ★ true → false に変更
             changeCheckbox.checked = false;
             updateAllTitleOperationCheckboxes();
             setActiveTitleRow(row);
@@ -781,6 +781,41 @@ function openPlaylistEditDialog() {
         });
         titleRowsBody.appendChild(tr);
     });
+    const resetAllTitleRowsHeader = box.querySelector('.playlist-edit-title-list thead th:last-child');
+    const resetAllTitleRowsButton = $('#playlist-edit-reset-all');
+    const resetAllTitleRowsTarget = resetAllTitleRowsButton || resetAllTitleRowsHeader;
+    if (resetAllTitleRowsTarget) {
+        resetAllTitleRowsTarget.style.cursor = 'pointer';
+        resetAllTitleRowsTarget.title = 'タイトルリストの変更をすべて取り消す';
+        resetAllTitleRowsTarget.addEventListener('click', () => {
+            clearValidationError('selection');
+            titleRows.forEach((row, index) => {
+                for (const fieldId of [
+                    'playlist-edit-title-kana',
+                    'playlist-edit-title-date',
+                    'playlist-edit-title-rating',
+                    'playlist-edit-title-name'
+                ]) {
+                    clearValidationError(`${row.oldPath}:${fieldId}`);
+                }
+                row.target = {
+                    kana: getOptionalPlaylistEditValue(row.item.titleKana),
+                    date: getOptionalPlaylistEditValue(row.item.titleDate),
+                    rating: getOptionalPlaylistEditValue(row.item.titleRating),
+                    name: row.item.titleName || ''
+                };
+                row.changeChecked = false;
+                row.changeManuallySet = false; // ★ true → false に変更
+                const changeCheckbox = titleRowsBody.querySelector(
+                    `input[data-index="${index}"][data-operation="change"]`
+                );
+                if (changeCheckbox) changeCheckbox.checked = false;
+            });
+            if (activeTitleRow) setActiveTitleRow(activeTitleRow);
+            updateAllTitlePreviews();
+            validateRelatedChecks();
+        });
+    }
     if (titleRows.length) {
         setActiveTitleRow(titleRows[0]);
         titleRowsBody.querySelector('tr')?.classList.add('active');

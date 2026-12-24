@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.02.0';
+ * version   = 'Ver3.04.0';
  * --------------------------------------------------------------------- */
 /* 🔲プレイリスト編集ダイアログ🔲 */
 :root {
@@ -358,6 +358,7 @@
 
 .playlist-edit-title-list table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
 }
@@ -374,10 +375,27 @@
 .playlist-edit-title-list td {
     padding: 5px 8px;
     border-bottom: 1px solid var(--border-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .playlist-edit-title-list td {
     background: var(--playlist-edit-list-bg);
+}
+
+/* 変更・削除・取消を漢字4文字幅に合わせる */
+.playlist-edit-title-list th:nth-child(1),
+.playlist-edit-title-list td:nth-child(1),
+.playlist-edit-title-list th:nth-child(2),
+.playlist-edit-title-list td:nth-child(2),
+.playlist-edit-title-list th:nth-child(4),
+.playlist-edit-title-list td:nth-child(4) {
+    width: 4em;
+    min-width: 4em;
+    max-width: 4em;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
 }
 
 .playlist-edit-title-list th:nth-child(1),
@@ -387,6 +405,12 @@
 .playlist-edit-title-list th:last-child,
 .playlist-edit-title-list td:last-child {
     text-align: center;
+}
+
+.playlist-edit-title-list th:nth-child(3),
+.playlist-edit-title-list td:nth-child(3) {
+    width: auto;
+    white-space: nowrap;
 }
 
 .playlist-edit-title-list tr.active {
@@ -450,4 +474,3 @@
 .playlist-edit-box input.playlist-edit-invalid {
     border-color: #e05252;
 }
-
