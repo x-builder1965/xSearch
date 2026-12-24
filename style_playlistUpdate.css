@@ -321,7 +321,7 @@
 }
 .playlist-update-media-edit {
     display: grid;
-    grid-template-columns: 15.5em minmax(260px, 1fr) 3em minmax(180px, 18em);
+    grid-template-columns: 15.5em minmax(260px, 1fr) 3em minmax(360px, 36em);
     gap: 6px;
     align-items: center;
 }
@@ -478,6 +478,9 @@
     border-top: 1px solid var(--border-color);
 }
 .playlist-update-actions #playlist-update-compare {
+    margin-right: 0;
+}
+.playlist-update-actions #playlist-update-sort {
     margin-right: auto;
 }
 .playlist-update-actions button,

@@ -70,9 +70,9 @@
         <fieldset class="playlist-update-fieldset playlist-update-edit-fieldset">
             <div class="playlist-update-edit-grid">
                 <div class="playlist-update-edit-panel playlist-update-category-row">
-                    <input id="playlist-update-operation" type="text" readonly aria-label="処理">
-                    <input id="playlist-update-category" type="text" aria-label="分類">
-                    <input id="playlist-update-folder" type="text" aria-label="フォルダ">
+                    <input id="playlist-update-operation" type="text" readonly aria-label="処理" placeholder="処理">
+                    <input id="playlist-update-category" type="text" aria-label="分類" placeholder="分類">
+                    <input id="playlist-update-folder" type="text" aria-label="フォルダ" placeholder="フォルダ">
                     <button id="playlist-update-folder-select" type="button" title="フォルダ選択">📁</button>
                 </div>
                 <div class="playlist-update-edit-panel playlist-update-series-row">
@@ -89,7 +89,7 @@
                     <input id="playlist-update-title-name" type="text" aria-label="タイトル" placeholder="タイトル">
                 </div>
                 <div class="playlist-update-edit-panel playlist-update-content-panel">
-                    <textarea id="playlist-update-media-path" rows="2" readonly aria-label="メディアパス"></textarea>
+                    <textarea id="playlist-update-media-path" rows="2" readonly aria-label="メディアパス" placeholder="メディアパス"></textarea>
                 </div>
             </div>
         </fieldset>
@@ -100,6 +100,7 @@
     </div>
     <div class="playlist-update-actions">
         <button id="playlist-update-compare" type="button">↔️ 比較</button>
+        <button id="playlist-update-sort" type="button">↕️ 並替</button>
         <button id="playlist-update-apply" type="button">✅ 確定</button>
         <button id="playlist-update-cancel" type="button">❌ キャンセル</button>
     </div>

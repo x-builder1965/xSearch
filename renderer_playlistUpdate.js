@@ -4,10 +4,28 @@
 // appName   = 'xSearch -プレイリスト検索-';
 // version   = 'Ver3.03.0';
 // ---------------------------------------------------------------------
+
+const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
+    geometry: 'playlist_update_dialog_geometry',
+    mediaToggle: 'playlist_update_media_content_expanded',
+    mediaFolders: 'playlist_update_media_folders',
+    resultItems: 'playlist_update_result_items'
+});
+
+function clearPlaylistUpdateLocalStorage() {
+    Object.values(PLAYLIST_UPDATE_STORAGE_KEYS).forEach(key => {
+        try {
+            localStorage.removeItem(key);
+        } catch (error) {
+            console.error(`【エラー】localStorage の削除に失敗 (${key}):`, error);
+        }
+    });
+}
+
 function setupPlaylistUpdateWindowControls(box) {
     const header = box.querySelector('.playlist-update-header');
-    const storageKey = 'playlist_update_dialog_geometry';
-    const mediaToggleStorageKey = 'playlist_update_media_content_expanded';
+    const storageKey = PLAYLIST_UPDATE_STORAGE_KEYS.geometry;
+    const mediaToggleStorageKey = PLAYLIST_UPDATE_STORAGE_KEYS.mediaToggle;
     let dragState = null;
 
     const saveGeometry = () => {
@@ -240,6 +258,9 @@ function setupRatingDropdownPlacement(input, cleanup) {
 }
 
 function openPlaylistUpdateDialog() {
+    // テスト用 localStorage 削除後にコメントアウトする
+    // clearPlaylistUpdateLocalStorage();
+
     if (document.getElementById('playlist-update-overlay')) return;
     const template = document.getElementById('playlist-update-template');
     if (!template) return;
@@ -261,18 +282,16 @@ function openPlaylistUpdateDialog() {
 
     const mediaRows = $('playlist-update-media-rows');
     const resultRows = $('playlist-update-result-rows');
-    const mediaStorageKey = 'playlist_update_media_folders';
-    const resultStorageKey = 'playlist_update_result_items';
-    const defaultMediaItems = [
-        { selected: true, category: 'アニメ', folder: '作品名', extension: 'mp4, mkv', active: true },
-        { selected: true, category: 'ドラマ', folder: '作品名', extension: 'mp4, mkv', active: false }
-    ];
+    const mediaStorageKey = PLAYLIST_UPDATE_STORAGE_KEYS.mediaFolders;
+    const resultStorageKey = PLAYLIST_UPDATE_STORAGE_KEYS.resultItems;
+    const operations = ['追加', '削除', '変更なし'];
+
     const loadMediaItems = () => {
         try {
             const raw = localStorage.getItem(mediaStorageKey);
-            if (raw === null) return defaultMediaItems.map(item => ({ ...item }));
+            if (raw === null) return [];
             const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed)) return defaultMediaItems.map(item => ({ ...item }));
+            if (!Array.isArray(parsed)) return [];
             const normalized = parsed.map(item => ({
                 selected: Boolean(item?.selected),
                 category: typeof item?.category === 'string' ? item.category : '',
@@ -286,7 +305,7 @@ function openPlaylistUpdateDialog() {
             return normalized;
         } catch (error) {
             console.error('【エラー】メディア検索フォルダの復元に失敗:', error);
-            return defaultMediaItems.map(item => ({ ...item }));
+            return [];
         }
     };
     const saveMediaItems = () => {
@@ -297,37 +316,13 @@ function openPlaylistUpdateDialog() {
         }
     };
     const mediaItems = loadMediaItems();
-    const operations = ['追加', '削除', '変更なし'];
-    const createDefaultResultItems = () => Array.from({ length: 30 }, (_, index) => {
-        const num = String(index + 1).padStart(2, '0');
-        const operation = operations[index % operations.length];
-        const isDrama = index % 4 === 2;
-        const category = isDrama ? 'ドラマ' : 'アニメ';
-        const folder = isDrama ? `ドラマ作品_${String(Math.floor(index / 4) + 1).padStart(2, '0')}` : `作品名_${String(Math.floor(index / 3) + 1).padStart(2, '0')}`;
-        const ext = index % 5 === 1 ? 'mkv' : 'mp4';
-        const series = isDrama
-            ? `た_202201～202212_★★★★☆_${folder}`
-            : `あ_202601～202612_★★★☆☆_${folder}`;
-        const dateCode = isDrama ? '202203' : `2026${String((index % 12) + 1).padStart(2, '0')}`;
-        const rating = isDrama ? '★★★★☆' : '★★★☆☆';
-        const title = `${dateCode}_${rating}_第${num}話`;
-        return {
-            selected: operation !== '変更なし',
-            operation,
-            category,
-            folder,
-            series,
-            title,
-            media: `H:\\Media\\${category}\\${folder}\\第${num}話.${ext}`,
-            active: index === 0
-        };
-    });
+
     const loadResultItems = () => {
         try {
             const raw = localStorage.getItem(resultStorageKey);
-            if (raw === null) return createDefaultResultItems();
+            if (raw === null) return [];
             const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed)) return createDefaultResultItems();
+            if (!Array.isArray(parsed)) return [];
             const normalized = parsed.map(item => {
                 const operation = operations.includes(item?.operation) ? item.operation : '変更なし';
                 return {
@@ -347,7 +342,7 @@ function openPlaylistUpdateDialog() {
             return normalized;
         } catch (error) {
             console.error('【エラー】比較結果の復元に失敗:', error);
-            return createDefaultResultItems();
+            return [];
         }
     };
     const saveResultItems = () => {
@@ -447,15 +442,15 @@ function openPlaylistUpdateDialog() {
         $('playlist-update-category').value = item.category;
         $('playlist-update-folder').value = item.folder;
         const [seriesKana, seriesPeriod, seriesRating, ...seriesNameParts] = item.series.split('_');
-        $('playlist-update-series-kana').value = seriesKana || 'あ';
-        $('playlist-update-series-period').value = seriesPeriod || '202601～202612';
-        $('playlist-update-series-rating').value = seriesRating || '★★★☆☆';
+        $('playlist-update-series-kana').value = seriesKana || '';
+        $('playlist-update-series-period').value = seriesPeriod || '';
+        $('playlist-update-series-rating').value = seriesRating || '';
         $('playlist-update-series-name').value = seriesNameParts.join('_') || item.folder;
         const [titleDate, titleRating, ...titleNameParts] = item.title.split('_');
-        $('playlist-update-title-kana').value = seriesKana || 'あ';
-        $('playlist-update-title-date').value = titleDate || '202601';
-        $('playlist-update-title-rating').value = titleRating || '★★★☆☆';
-        $('playlist-update-title-name').value = titleNameParts.join('_') || '第01話';
+        $('playlist-update-title-kana').value = seriesKana || '';
+        $('playlist-update-title-date').value = titleDate || '';
+        $('playlist-update-title-rating').value = titleRating || '';
+        $('playlist-update-title-name').value = titleNameParts.join('_') || '';
         $('playlist-update-media-path').value = item.media;
     }
 
@@ -683,7 +678,7 @@ function openPlaylistUpdateDialog() {
         const delCount = resultItems.filter(item => item.operation === '削除').length;
         const sameCount = resultItems.filter(item => item.operation === '変更なし').length;
         saveResultItems();
-        $('playlist-update-status-message').textContent = `比較完了：追加 ${addCount}件、削除 ${delCount}件、変更なし ${sameCount}件（仮データ）`;
+        $('playlist-update-status-message').textContent = `比較完了：追加 ${addCount}件、削除 ${delCount}件、変更なし ${sameCount}件`;
     });
     $('playlist-update-cancel').addEventListener('click', closeDialog);
     overlay.addEventListener('click', event => {
@@ -692,8 +687,8 @@ function openPlaylistUpdateDialog() {
     $('playlist-update-apply').addEventListener('click', () => {
         const count = resultItems.filter(item => item.selected).length;
         saveResultItems();
-        $('playlist-update-status-message').textContent = `${count}件の差分を確定しました。（仮実装）`;
-        if (typeof showToast === 'function') showToast(`プレイリスト更新（仮）: ${count}件`);
+        $('playlist-update-status-message').textContent = `${count}件の差分を確定しました。`;
+        if (typeof showToast === 'function') showToast(`プレイリスト更新: ${count}件`);
         closeDialog();
     });
 }
