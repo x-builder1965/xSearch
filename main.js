@@ -1793,3 +1793,99 @@ ipcMain.handle('app:showInFolder', async (event, targetPath) => {
         return { success: false, error: `パスが見つかりません: ${targetPath}` };
     }
 });
+
+// プレイリストファイル内のメディアパス一覧を取得（相対パスは絶対パスへ解決）
+ipcMain.handle('app:readPlaylistEntries', async (event, { rootDir, playlistPath }) => {
+    try {
+        const resolvedPlaylist = normalizePlaylistPath(rootDir, playlistPath);
+        if (!resolvedPlaylist) {
+            return { success: false, message: '検索フォルダー外のプレイリストパスです。', entries: [] };
+        }
+
+        const content = await fs.readFile(resolvedPlaylist, 'utf-8');
+        const playlistDir = path.dirname(resolvedPlaylist);
+
+        const entries = content
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(line => line && !line.startsWith('#'))
+            .map(line => (path.isAbsolute(line) ? path.resolve(line) : path.resolve(playlistDir, line)));
+
+        return { success: true, entries };
+    } catch (error) {
+        console.error('【エラー】プレイリスト読込に失敗:', playlistPath, error);
+        return { success: false, message: error.message || 'プレイリストの読み込みに失敗しました。', entries: [] };
+    }
+});
+
+// 「メディア検索フォルダ」を再帰的に検索し、拡張子が一致するファイル（パスB）を取得
+ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions }) => {
+    try {
+        if (typeof folderPath !== 'string' || !folderPath.trim()) {
+            return { success: false, message: '検索対象フォルダが指定されていません。', files: [] };
+        }
+
+        const resolvedRoot = path.resolve(folderPath.trim());
+
+        // 配列・文字列どちらでも、カンマ(,)・セミコロン(;)・改行・空白区切りを吸収して拡張子集合を生成
+        const rawExtensions = Array.isArray(extensions)
+            ? extensions
+            : typeof extensions === 'string'
+                ? [extensions]
+                : [];
+
+        const extSet = new Set(
+            rawExtensions
+                .flatMap(ext => String(ext || '').split(/[,\s;]+/))
+                .map(ext => ext.trim().replace(/^\./, '').toLowerCase())
+                .filter(Boolean)
+        );
+
+        if (extSet.size === 0) {
+            return { success: true, files: [] };
+        }
+
+        const results = [];
+        const visitedDirs = new Set();
+
+        async function walkRecursive(currentDir) {
+            let realDir;
+            try {
+                realDir = await fs.realpath(currentDir);
+            } catch (error) {
+                console.warn('【警告】フォルダ解決スキップ:', currentDir, error.message);
+                return;
+            }
+
+            const visitKey = process.platform === 'win32' ? realDir.toLowerCase() : realDir;
+            if (visitedDirs.has(visitKey)) return;
+            visitedDirs.add(visitKey);
+
+            let entries;
+            try {
+                entries = await fs.readdir(currentDir, { withFileTypes: true });
+            } catch (error) {
+                console.warn('【警告】フォルダ読込スキップ:', currentDir, error.message);
+                return;
+            }
+
+            for (const entry of entries) {
+                const fullPath = path.join(currentDir, entry.name);
+                if (entry.isDirectory()) {
+                    await walkRecursive(fullPath);
+                } else if (entry.isFile()) {
+                    const ext = path.extname(entry.name).replace(/^\./, '').toLowerCase();
+                    if (extSet.has(ext)) {
+                        results.push(fullPath);
+                    }
+                }
+            }
+        }
+
+        await walkRecursive(resolvedRoot);
+        return { success: true, files: results };
+    } catch (error) {
+        console.error('【エラー】メディアファイル再帰検索に失敗:', folderPath, error);
+        return { success: false, message: error.message || 'メディアファイルの検索に失敗しました。', files: [] };
+    }
+});

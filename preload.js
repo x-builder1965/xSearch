@@ -22,5 +22,7 @@ contextBridge.exposeInMainWorld('api', {
     playSelectedPlaylists: (data) => ipcRenderer.invoke('app:playSelectedPlaylists', data),
     showInFolder: (data) => ipcRenderer.invoke('app:showInFolder', data),
     editPlaylistFiles: (data) => ipcRenderer.invoke('app:editPlaylistFiles', data),
-    deletePlaylistFiles: (data) => ipcRenderer.invoke('app:deletePlaylistFiles', data)
+    deletePlaylistFiles: (data) => ipcRenderer.invoke('app:deletePlaylistFiles', data),
+    readPlaylistEntries: (payload) => ipcRenderer.invoke('app:readPlaylistEntries', payload),
+    searchMediaFiles: (payload) => ipcRenderer.invoke('app:searchMediaFiles', payload)
 });

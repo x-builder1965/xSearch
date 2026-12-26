@@ -2337,6 +2337,8 @@ function hideToast() {
             clearTimeout(timer);
         }
         activeToastTimers.delete(toastEl);
+        toastEl.dataset.closing = '1';
+        toastEl.classList.add('hidden');
         toastEl.remove();
     });
 
@@ -2348,10 +2350,7 @@ function hideToast() {
     toastMessage?.classList.add('hidden');
 }
 
-// 呼び出し例:
-// showToast('処理が完了しました', 'info');
-// showToast('接続を確認してください', 'warning');
-// showToast('エラーが発生しました', 'error');
+// displayTime <= 0 は永続表示（自動消去しない）
 function showToast(message, type = 'info', displayTime = 6000) {
     const container = document.getElementById('toast-container');
     const statusDisplay = document.getElementById('status-display');
@@ -2364,6 +2363,9 @@ function showToast(message, type = 'info', displayTime = 6000) {
     };
     const icon = icons[type] || icons.info;
 
+    const isPersistent = typeof displayTime === 'number' && Number.isFinite(displayTime) && displayTime <= 0;
+    const initialDuration = isPersistent ? 0 : (Number.isFinite(displayTime) ? displayTime : 6000);
+
     // 1. トースト要素を動的生成
     const toastEl = document.createElement('div');
     toastEl.className = `toast toast-${type} hidden`;
@@ -2371,11 +2373,21 @@ function showToast(message, type = 'info', displayTime = 6000) {
 
     // 2. 個別のタイマー・時間管理用変数
     let timer = null;
-    let remainingTime = displayTime;
+    let remainingTime = initialDuration;
     let startTime = Date.now();
+    let isClosing = false;
 
-    // タイマー開始・再開用関数
+    const clearToastTimer = () => {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        activeToastTimers.delete(toastEl);
+    };
+
     const startTimer = (duration) => {
+        if (isPersistent || isClosing || duration <= 0) return;
+        clearToastTimer();
         startTime = Date.now();
         timer = setTimeout(() => {
             timer = null;
@@ -2385,15 +2397,11 @@ function showToast(message, type = 'info', displayTime = 6000) {
         activeToastTimers.set(toastEl, timer);
     };
 
-    // トースト削除関数（アニメーション付き）
     const removeToast = () => {
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
-        activeToastTimers.delete(toastEl);
+        if (isClosing) return;
+        isClosing = true;
+        clearToastTimer();
         toastEl.classList.add('hidden');
-        // トランジション終了後にDOMから完全削除
         setTimeout(() => {
             toastEl.remove();
         }, 300);
@@ -2403,16 +2411,14 @@ function showToast(message, type = 'info', displayTime = 6000) {
     toastEl.addEventListener('click', removeToast);
 
     toastEl.addEventListener('mouseenter', () => {
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-            activeToastTimers.delete(toastEl);
-            const elapsed = Date.now() - startTime;
-            remainingTime = Math.max(0, remainingTime - elapsed);
-        }
+        if (isPersistent || timer === null) return;
+        const elapsed = Date.now() - startTime;
+        remainingTime = Math.max(0, remainingTime - elapsed);
+        clearToastTimer();
     });
 
     toastEl.addEventListener('mouseleave', () => {
+        if (isPersistent || isClosing) return;
         if (remainingTime > 0 && !toastEl.classList.contains('hidden')) {
             startTimer(remainingTime);
         }
@@ -2425,8 +2431,10 @@ function showToast(message, type = 'info', displayTime = 6000) {
     toastEl.offsetHeight;
     toastEl.classList.remove('hidden');
 
-    // タイマー起動
-    startTimer(remainingTime);
+    // タイマー起動（永続表示時はスキップ）
+    if (!isPersistent) {
+        startTimer(remainingTime);
+    }
 
     // ステータス表示の更新（必要に応じて）
     if (statusDisplay) {

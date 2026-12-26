@@ -257,6 +257,25 @@ function setupRatingDropdownPlacement(input, cleanup) {
     };
 }
 
+function normalizeComparePath(filePath) {
+    if (!filePath || typeof filePath !== 'string') return '';
+    return filePath.replace(/\\/g, '/').replace(/\/+$/g, '').toLowerCase();
+}
+
+function getCompareParentDir(filePath) {
+    const normalized = normalizeComparePath(filePath);
+    if (!normalized) return '';
+    const idx = normalized.lastIndexOf('/');
+    return idx >= 0 ? normalized.slice(0, idx) : '';
+}
+
+function joinCompareParts(...parts) {
+    return parts
+        .map(part => (part ?? '').toString().trim())
+        .filter(part => part !== '')
+        .join('_');
+}
+
 function openPlaylistUpdateDialog() {
     // テスト用 localStorage 削除後にコメントアウトする
     // clearPlaylistUpdateLocalStorage();
@@ -446,8 +465,8 @@ function openPlaylistUpdateDialog() {
         $('playlist-update-series-period').value = seriesPeriod || '';
         $('playlist-update-series-rating').value = seriesRating || '';
         $('playlist-update-series-name').value = seriesNameParts.join('_') || item.folder;
-        const [titleDate, titleRating, ...titleNameParts] = item.title.split('_');
-        $('playlist-update-title-kana').value = seriesKana || '';
+        const [titleKana, titleDate, titleRating, ...titleNameParts] = item.title.split('_');
+        $('playlist-update-title-kana').value = titleKana || seriesKana || '';
         $('playlist-update-title-date').value = titleDate || '';
         $('playlist-update-title-rating').value = titleRating || '';
         $('playlist-update-title-name').value = titleNameParts.join('_') || '';
@@ -463,15 +482,12 @@ function openPlaylistUpdateDialog() {
         const seriesPeriod = $('playlist-update-series-period').value.trim();
         const seriesRating = $('playlist-update-series-rating').value.trim();
         const seriesName = $('playlist-update-series-name').value.trim();
-        item.series = [seriesKana, seriesPeriod, seriesRating, seriesName]
-            .filter(part => part !== '')
-            .join('_');
+        item.series = joinCompareParts(seriesKana, seriesPeriod, seriesRating, seriesName);
+        const titleKana = $('playlist-update-title-kana').value.trim();
         const titleDate = $('playlist-update-title-date').value.trim();
         const titleRating = $('playlist-update-title-rating').value.trim();
         const titleName = $('playlist-update-title-name').value.trim();
-        item.title = [titleDate, titleRating, titleName]
-            .filter(part => part !== '')
-            .join('_');
+        item.title = joinCompareParts(titleKana, titleDate, titleRating, titleName);
         renderResultRows();
         saveResultItems();
     }
@@ -543,7 +559,7 @@ function openPlaylistUpdateDialog() {
     ])].sort((left, right) => left.localeCompare(right, 'ja'));
     const titleOptions = [...new Set([
         ...appState.rawItems.map(item => item.title).filter(Boolean),
-        ...resultItems.map(item => item.title.split('_').slice(2).join('_')).filter(Boolean)
+        ...resultItems.map(item => item.title.split('_').slice(3).join('_')).filter(Boolean)
     ])].sort((left, right) => left.localeCompare(right, 'ja'));
     const dropdownCleanups = [
         setupPlaylistEditDropdown(mediaCategoryInput, categories),
@@ -673,13 +689,279 @@ function openPlaylistUpdateDialog() {
         if (typeof cleanupWindowControls === 'function') cleanupWindowControls();
         overlay.remove();
     };
-    $('playlist-update-compare').addEventListener('click', () => {
-        const addCount = resultItems.filter(item => item.operation === '追加').length;
-        const delCount = resultItems.filter(item => item.operation === '削除').length;
-        const sameCount = resultItems.filter(item => item.operation === '変更なし').length;
-        saveResultItems();
-        $('playlist-update-status-message').textContent = `比較完了：追加 ${addCount}件、削除 ${delCount}件、変更なし ${sameCount}件`;
+
+    const readPlaylistEntriesForCompare = async (playlistPath) => {
+        if (typeof window.api?.readPlaylistEntries === 'function') {
+            const res = await window.api.readPlaylistEntries({
+                rootDir: rootInput.value || appState.selectedDir || '',
+                playlistPath
+            });
+            return res?.success && Array.isArray(res.entries) ? res.entries : [];
+        }
+        return [];
+    };
+
+    const searchMediaFilesForCompare = async (folderPath, extensions) => {
+        if (typeof window.api?.searchMediaFiles === 'function') {
+            const res = await window.api.searchMediaFiles({ folderPath, extensions });
+            return res?.success && Array.isArray(res.files) ? res.files : [];
+        }
+        return [];
+    };
+
+    $('playlist-update-compare').addEventListener('click', async () => {
+        const compareBtn = $('playlist-update-compare');
+        const statusEl = $('playlist-update-status-message');
+        compareBtn.disabled = true;
+
+        let lastProgressMessage = '';
+        const updateCompareProgress = (message) => {
+            if (statusEl) statusEl.textContent = message;
+            if (message === lastProgressMessage) return;
+            lastProgressMessage = message;
+            if (typeof showToast === 'function') {
+                showToast(message, 'info', 0);
+            }
+        };
+
+        try {
+            // 処理１：「比較結果」のリストをクリア
+            console.log('[処理1] 開始: 比較結果リストをクリア');
+            resultItems.length = 0;
+            renderResultRows();
+            applyResultToEdit(null);
+            saveResultItems();
+            console.log('[処理1] 完了: 比較結果リストをクリア');
+
+            const selectedMediaFolders = mediaItems.filter(item => item.selected && item.folder.trim() !== '');
+            if (selectedMediaFolders.length === 0) {
+                console.log('[比較中断] 選択ONのメディア検索フォルダがありません');
+                statusEl.textContent = 'メディア検索フォルダが選択されていません。';
+                return;
+            }
+
+            // 処理２：パスA取得
+            console.log('[処理2] 開始: プレイリスト情報（パスA）を取得', {
+                targetFolderCount: selectedMediaFolders.length,
+                listViewerCount: Array.isArray(appState.rawItems) ? appState.rawItems.length : 0
+            });
+
+            const normalizeCategory = (value) => String(value ?? '').trim();
+            const makeCompareKey = (category, normPath) =>
+                `${normalizeCategory(category)}::${normPath}`;
+            const normalizeFolderRef = (folderValue) => {
+                const trimmed = String(folderValue ?? '').trim();
+                return trimmed ? normalizeComparePath(trimmed) : '';
+            };
+
+            const targetFolderNorms = selectedMediaFolders.map(m => {
+                const category = normalizeCategory(m.category);
+                const folder = m.folder.trim();
+                const norm = normalizeComparePath(folder);
+                return {
+                    category,
+                    categoryNorm: category,
+                    folder,
+                    norm
+                };
+            });
+
+            const listViewerItems = Array.isArray(appState.rawItems) ? appState.rawItems : [];
+            const pathAEntries = [];
+            const pathAMap = new Map();
+            const pathADirEntriesMap = new Map();
+
+            const folderSummary = selectedMediaFolders.length === 1
+                ? selectedMediaFolders[0].folder.trim()
+                : `${selectedMediaFolders[0].folder.trim()} 他${selectedMediaFolders.length - 1}件`;
+            if (typeof hideToast === 'function') hideToast();
+            updateCompareProgress(`比較中...（${folderSummary}）`);
+
+            for (const item of listViewerItems) {
+                const playlistPath = item.path || item.filePath || item.fullPath || '';
+                if (!playlistPath) continue;
+
+                const itemCategoryNorm = normalizeCategory(item.category);
+                const mediaPaths = await readPlaylistEntriesForCompare(playlistPath);
+                for (const rawMediaPath of mediaPaths) {
+                    const mediaPath = String(rawMediaPath || '').trim();
+                    if (!mediaPath) continue;
+
+                    const normMediaPath = normalizeComparePath(mediaPath);
+                    const matchedTarget = targetFolderNorms.find(t =>
+                        (normMediaPath === t.norm || normMediaPath.startsWith(`${t.norm}/`)) &&
+                        t.categoryNorm === itemCategoryNorm
+                    );
+                    if (!matchedTarget) continue;
+
+                    const seriesFormatted = joinCompareParts(
+                        item.seriesKana ?? item.kana,
+                        item.seriesPeriod ?? item.period,
+                        item.seriesRating,
+                        item.seriesName
+                    );
+                    const titleFormatted = joinCompareParts(
+                        item.titleKana ?? item.kana,
+                        item.titleDate ?? item.date ?? item.yearMonth,
+                        item.titleRating ?? item.rating,
+                        item.titleName
+                    );
+
+                    const entryCategory = matchedTarget.category;
+                    const dirNorm = getCompareParentDir(normMediaPath);
+                    const folderNorm = normalizeFolderRef(item.folder);
+                    const entry = {
+                        mediaPath,
+                        normMediaPath,
+                        dirNorm,
+                        folderNorm,
+                        category: entryCategory,
+                        folder: item.folder || '',
+                        seriesFormatted,
+                        titleFormatted
+                    };
+
+                    pathAEntries.push(entry);
+
+                    const compareKey = makeCompareKey(entryCategory, normMediaPath);
+                    if (!pathAMap.has(compareKey)) {
+                        pathAMap.set(compareKey, entry);
+                    }
+
+                    const folderKeys = new Set();
+                    if (dirNorm) folderKeys.add(makeCompareKey(entryCategory, dirNorm));
+                    if (folderNorm) folderKeys.add(makeCompareKey(entryCategory, folderNorm));
+                    for (const fKey of folderKeys) {
+                        if (!pathADirEntriesMap.has(fKey)) {
+                            pathADirEntriesMap.set(fKey, []);
+                        }
+                        pathADirEntriesMap.get(fKey).push(entry);
+                    }
+                }
+            }
+
+            console.log(`[処理2] 完了: パスA 取得件数 = ${pathAEntries.length}件`);
+
+            // 処理３：パスB取得
+            console.log('[処理3] 開始: メディア検索フォルダ内のファイル（パスB）を取得');
+
+            const pathBEntries = [];
+            const pathBMap = new Map();
+
+            for (let i = 0; i < selectedMediaFolders.length; i++) {
+                const mediaFolder = selectedMediaFolders[i];
+                const folderPath = mediaFolder.folder.trim();
+                const category = normalizeCategory(mediaFolder.category);
+                const categoryLabel = category ? `[${category}] ` : '';
+                updateCompareProgress(
+                    `比較中... (${i + 1}/${selectedMediaFolders.length}) ${categoryLabel}${folderPath}`
+                );
+
+                const extensions = (mediaFolder.extension || '')
+                    .split(',')
+                    .map(ext => ext.trim().replace(/^\./, '').toLowerCase())
+                    .filter(Boolean);
+                if (extensions.length === 0) continue;
+
+                const foundFiles = await searchMediaFilesForCompare(folderPath, extensions);
+                for (const rawFilePath of foundFiles) {
+                    const filePath = String(rawFilePath || '').trim();
+                    if (!filePath) continue;
+
+                    const normFilePath = normalizeComparePath(filePath);
+                    const compareKey = makeCompareKey(category, normFilePath);
+                    if (pathBMap.has(compareKey)) continue;
+
+                    const entry = {
+                        mediaPath: filePath,
+                        normMediaPath: normFilePath,
+                        dirNorm: getCompareParentDir(normFilePath),
+                        category
+                    };
+                    pathBEntries.push(entry);
+                    pathBMap.set(compareKey, entry);
+                }
+            }
+
+            console.log(`[処理3] 完了: パスB 取得件数 = ${pathBEntries.length}件`);
+
+            // 処理４：パスAとパスBを比較
+            console.log('[処理4] 開始: パスAとパスBを比較');
+
+            const pickBestPathAForFolder = (category, dirNorm) => {
+                if (!dirNorm) return null;
+                const candidates = pathADirEntriesMap.get(makeCompareKey(category, dirNorm)) || [];
+                if (candidates.length === 0) return null;
+                return (
+                    candidates.find(c => c.seriesFormatted && c.titleFormatted) ||
+                    candidates.find(c => c.seriesFormatted || c.titleFormatted) ||
+                    candidates[0]
+                );
+            };
+
+            const nextResults = [];
+
+            for (const entryA of pathAEntries) {
+                const compareKeyA = makeCompareKey(entryA.category, entryA.normMediaPath);
+                if (pathBMap.has(compareKeyA)) continue;
+                nextResults.push({
+                    selected: true,
+                    operation: '削除',
+                    category: entryA.category,
+                    folder: entryA.folder,
+                    series: entryA.seriesFormatted,
+                    title: entryA.titleFormatted,
+                    media: entryA.mediaPath,
+                    active: false
+                });
+            }
+
+            for (const entryB of pathBEntries) {
+                const compareKeyB = makeCompareKey(entryB.category, entryB.normMediaPath);
+                if (pathAMap.has(compareKeyB)) continue;
+                const matchedDirA = pickBestPathAForFolder(entryB.category, entryB.dirNorm);
+                nextResults.push({
+                    selected: true,
+                    operation: '追加',
+                    category: entryB.category,
+                    folder: matchedDirA ? matchedDirA.folder : '',
+                    series: matchedDirA ? matchedDirA.seriesFormatted : '',
+                    title: matchedDirA ? matchedDirA.titleFormatted : '',
+                    media: entryB.mediaPath,
+                    active: false
+                });
+            }
+
+            if (nextResults.length > 0) {
+                nextResults[0].active = true;
+            }
+
+            resultItems.push(...nextResults);
+            renderResultRows();
+            applyResultToEdit(resultItems[0] || null);
+            saveResultItems();
+
+            const addCount = resultItems.filter(item => item.operation === '追加').length;
+            const delCount = resultItems.filter(item => item.operation === '削除').length;
+            console.log(`[処理4] 完了: 比較結果 = ${resultItems.length}件 (追加: ${addCount}件, 削除: ${delCount}件)`);
+
+            if (typeof hideToast === 'function') hideToast();
+            if (typeof showToast === 'function') {
+                showToast(`比較完了：追加 ${addCount}件、削除 ${delCount}件`);
+            }
+            statusEl.textContent = `比較完了：追加 ${addCount}件、削除 ${delCount}件`;
+        } catch (error) {
+            console.error('【エラー】比較処理中にエラーが発生しました:', error);
+            statusEl.textContent = '比較処理中にエラーが発生しました。';
+            if (typeof hideToast === 'function') hideToast();
+            if (typeof showToast === 'function') {
+                showToast('比較処理中にエラーが発生しました。', 'error', 4000);
+            }
+        } finally {
+            compareBtn.disabled = false;
+        }
     });
+
     $('playlist-update-cancel').addEventListener('click', closeDialog);
     overlay.addEventListener('click', event => {
         if (event.target === overlay) closeDialog();
@@ -689,6 +971,5 @@ function openPlaylistUpdateDialog() {
         saveResultItems();
         $('playlist-update-status-message').textContent = `${count}件の差分を確定しました。`;
         if (typeof showToast === 'function') showToast(`プレイリスト更新: ${count}件`);
-        closeDialog();
     });
 }
