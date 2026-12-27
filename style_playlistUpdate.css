@@ -12,13 +12,16 @@
     --playlist-update-hover-bg: #424242;
     --playlist-update-input-bg: #1e1e1e;
     --playlist-update-input-selected-bg: #323232;
+    --playlist-update-scrollbar-track: #1e1e1e;
+    --playlist-update-scrollbar-thumb: #555555;
+    --playlist-update-scrollbar-thumb-hover: #707070;
+    --playlist-update-copied-bg: #2e5a44;
+    --playlist-update-copied-border: #4fd18b;
     --playlist-update-row-height: 30px;
     --playlist-update-cell-padding-y: 5px;
     --playlist-update-cell-padding-x: 7px;
     --playlist-update-last-col-width: 3.2em;
-    --playlist-update-scrollbar-track: #1e1e1e;
-    --playlist-update-scrollbar-thumb: #555555;
-    --playlist-update-scrollbar-thumb-hover: #707070;
+    --playlist-update-action-col-width: 3.2em;
 }
 [data-theme="light"] {
     --playlist-update-bg: #ffffff;
@@ -31,6 +34,8 @@
     --playlist-update-scrollbar-track: #f1f1f1;
     --playlist-update-scrollbar-thumb: #c1c1c1;
     --playlist-update-scrollbar-thumb-hover: #a0a0a0;
+    --playlist-update-copied-bg: #d7f5e4;
+    --playlist-update-copied-border: #2e8b57;
 }
 .playlist-update-overlay {
     position: fixed;
@@ -200,12 +205,19 @@
     text-align: center;
 }
 .playlist-update-media-list th:last-child,
-.playlist-update-media-list td:last-child,
-.playlist-update-result-list th:last-child,
-.playlist-update-result-list td:last-child {
+.playlist-update-media-list td:last-child {
     width: var(--playlist-update-last-col-width);
     min-width: var(--playlist-update-last-col-width);
     max-width: var(--playlist-update-last-col-width);
+    padding: 0;
+    text-align: center;
+}
+/* 比較結果の末尾3列（複写・貼付・取消） */
+.playlist-update-result-list th:nth-last-child(-n+3),
+.playlist-update-result-list td:nth-last-child(-n+3) {
+    width: var(--playlist-update-action-col-width);
+    min-width: var(--playlist-update-action-col-width);
+    max-width: var(--playlist-update-action-col-width);
     padding: 0;
     text-align: center;
 }
@@ -218,23 +230,23 @@
 }
 .playlist-update-result-list th:nth-child(3),
 .playlist-update-result-list td:nth-child(3) {
-    width: 10%; /* 分類 (1) */
+    width: 9%; /* 分類 */
 }
 .playlist-update-result-list th:nth-child(4),
 .playlist-update-result-list td:nth-child(4) {
-    width: 10%; /* フォルダ (1) */
+    width: 9%; /* フォルダ */
 }
 .playlist-update-result-list th:nth-child(5),
 .playlist-update-result-list td:nth-child(5) {
-    width: 27%; /* シリーズ (3) */
+    width: 26%; /* シリーズ */
 }
 .playlist-update-result-list th:nth-child(6),
 .playlist-update-result-list td:nth-child(6) {
-    width: 23%; /* タイトル (2) */
+    width: 23%; /* タイトル */
 }
 .playlist-update-result-list th:nth-child(7),
 .playlist-update-result-list td:nth-child(7) {
-    width: 30%; /* メディア (3) */
+    width: 33%; /* メディア */
 }
 .playlist-update-media-list th:nth-child(2),
 .playlist-update-media-list td:nth-child(2) {
@@ -264,7 +276,7 @@
     font-weight: bold;
 }
 .playlist-update-media-list th:last-child button,
-.playlist-update-result-list th:last-child button {
+.playlist-update-result-list thead th:last-child button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -295,6 +307,21 @@
 .playlist-update-result-list tr.active:hover td.playlist-update-operation-delete {
     background-color: #c00000;
     color: #fff;
+}
+/* 複写中の行ハイライト（追加/削除の処理セルは元色を維持） */
+.playlist-update-result-list tr.copied td:not(.playlist-update-operation-add):not(.playlist-update-operation-delete),
+.playlist-update-result-list tr.copied:hover td:not(.playlist-update-operation-add):not(.playlist-update-operation-delete) {
+    background: var(--playlist-update-copied-bg);
+    box-shadow: inset 0 1px 0 var(--playlist-update-copied-border), inset 0 -1px 0 var(--playlist-update-copied-border);
+}
+.playlist-update-result-list tr.copied.active td:not(.playlist-update-operation-add):not(.playlist-update-operation-delete),
+.playlist-update-result-list tr.copied.active:hover td:not(.playlist-update-operation-add):not(.playlist-update-operation-delete) {
+    background: color-mix(in srgb, var(--playlist-update-selected-bg) 55%, var(--playlist-update-copied-bg));
+    box-shadow: inset 0 1px 0 var(--playlist-update-copied-border), inset 0 -1px 0 var(--playlist-update-copied-border);
+}
+.playlist-update-result-list tr.copied .playlist-update-copy-btn {
+    outline: 1px solid var(--playlist-update-copied-border);
+    border-radius: 3px;
 }
 .playlist-update-edit-panel input.playlist-update-operation-add,
 .playlist-update-edit-panel input.playlist-update-operation-add:focus {
