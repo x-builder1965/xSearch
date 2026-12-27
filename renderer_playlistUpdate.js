@@ -4,7 +4,6 @@
 // appName   = 'xSearch -プレイリスト検索-';
 // version   = 'Ver3.03.0';
 // ---------------------------------------------------------------------
-
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
     mediaToggle: 'playlist_update_media_content_expanded',
@@ -276,6 +275,298 @@ function joinCompareParts(...parts) {
         .join('_');
 }
 
+function splitCompareMetaEntry(rawValue, fallbackName = '') {
+    const text = (rawValue ?? '').toString().trim();
+    if (!text) {
+        return { kana: '', periodOrDate: '', rating: '', name: fallbackName, raw: '' };
+    }
+    const [kana = '', periodOrDate = '', rating = '', ...nameParts] = text.split('_');
+    const name = nameParts.join('_').trim() || fallbackName;
+    return {
+        kana: kana.trim(),
+        periodOrDate: periodOrDate.trim(),
+        rating: rating.trim(),
+        name,
+        raw: text
+    };
+}
+
+function extractListViewerCandidateMeta(row, mode) {
+    if (!row) return null;
+
+    if (mode === 'series') {
+        const parsed = splitCompareMetaEntry(row.series, row.folder || '');
+        const kana = String(row.seriesKana ?? row.kana ?? parsed.kana).trim();
+        const periodOrDate = String(row.seriesPeriod ?? row.period ?? parsed.periodOrDate).trim();
+        const rating = String(row.seriesRating ?? parsed.rating).trim();
+        const name = String(row.seriesName ?? parsed.name).trim();
+        const label = joinCompareParts(kana, periodOrDate, rating, name);
+        if (!label && !name) return null;
+        return { label: label || name, kana, periodOrDate, rating, name, raw: String(row.series ?? '') };
+    }
+
+    const parsed = splitCompareMetaEntry(row.title, '');
+    const kana = String(row.titleKana ?? row.kana ?? parsed.kana).trim();
+    const periodOrDate = String(row.titleDate ?? row.date ?? row.yearMonth ?? parsed.periodOrDate).trim();
+    const rating = String(row.titleRating ?? row.rating ?? parsed.rating).trim();
+    const name = String(row.titleName ?? parsed.name).trim();
+    const label = joinCompareParts(kana, periodOrDate, rating, name);
+    if (!label && !name) return null;
+    return { label: label || name, kana, periodOrDate, rating, name, raw: String(row.title ?? '') };
+}
+
+function searchListViewerCandidates(mode, keyword) {
+    const query = (keyword ?? '').toString().trim().toLowerCase();
+    const rawItems = Array.isArray(appState?.rawItems) ? appState.rawItems : [];
+    const seen = new Set();
+    const results = [];
+
+    for (const row of rawItems) {
+        const meta = extractListViewerCandidateMeta(row, mode);
+        if (!meta) continue;
+
+        const haystacks = [meta.name, meta.label, meta.raw]
+            .filter(Boolean)
+            .map(v => v.toLowerCase());
+        if (query && !haystacks.some(h => h.includes(query))) continue;
+
+        if (seen.has(meta.label)) continue;
+        seen.add(meta.label);
+        results.push(meta);
+    }
+
+    results.sort((a, b) => a.label.localeCompare(b.label, 'ja', { numeric: true, sensitivity: 'base' }));
+    return results;
+}
+
+function findComboboxMenu(input) {
+    const combobox = input?.closest('.playlist-edit-combobox');
+    const scope = combobox || input?.parentElement || document;
+    return scope?.querySelector(
+        '.playlist-edit-dropdown, .playlist-edit-menu, .combobox-dropdown, .dropdown-list, ul, [role="listbox"]'
+    ) || null;
+}
+
+function findComboboxArrow(input) {
+    const combobox = input?.closest('.playlist-edit-combobox');
+    const scope = combobox || input?.parentElement;
+    if (!scope) return null;
+
+    const candidates = [...scope.querySelectorAll(
+        '.playlist-edit-arrow, .dropdown-arrow, .combobox-toggle, [data-dropdown-arrow="true"], button'
+    )].filter(el => {
+        if (el === input || el.contains(input)) return false;
+        const text = (el.textContent || '').trim();
+        const aria = (el.getAttribute('aria-label') || '').trim();
+        return text === '▼' || text === '▾' || aria.includes('プルダウン') || el.classList.contains('playlist-edit-arrow');
+    });
+
+    candidates.slice(1).forEach(el => el.remove());
+    return candidates[0] || null;
+}
+
+function setComboboxMenuOpen(input, menu, open) {
+    if (!menu) return;
+    if (open) {
+        menu.hidden = false;
+        menu.style.display = 'block';
+        menu.style.visibility = 'visible';
+        menu.classList.add('open', 'show', 'is-open');
+        menu.setAttribute('aria-expanded', 'true');
+        input?.setAttribute('aria-expanded', 'true');
+    } else {
+        menu.hidden = true;
+        menu.style.display = 'none';
+        menu.classList.remove('open', 'show', 'is-open');
+        menu.setAttribute('aria-expanded', 'false');
+        input?.setAttribute('aria-expanded', 'false');
+    }
+}
+
+function isComboboxMenuOpen(menu) {
+    if (!menu) return false;
+    if (menu.hidden) return false;
+    const style = getComputedStyle(menu);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+function syncExistingDropdownOptions(input, labels) {
+    const menu = findComboboxMenu(input);
+    if (!menu) return false;
+
+    const existingItems = [...menu.querySelectorAll('li, [role="option"], .dropdown-item')];
+    if (existingItems.length === 0 && menu.tagName !== 'UL' && menu.tagName !== 'DIV') {
+        return false;
+    }
+
+    const templateTag = existingItems[0]?.tagName?.toLowerCase() || 'li';
+    const templateClass = existingItems[0]?.className || 'dropdown-item';
+    const fragment = document.createDocumentFragment();
+
+    labels.forEach(label => {
+        const el = document.createElement(templateTag);
+        if (templateClass) el.className = templateClass;
+        el.dataset.value = label;
+        el.textContent = label;
+        if (templateTag === 'li' || existingItems[0]?.hasAttribute('role')) {
+            el.setAttribute('role', 'option');
+        }
+        fragment.appendChild(el);
+    });
+
+    menu.replaceChildren(fragment);
+    menu.dataset.candidateOptions = JSON.stringify(labels);
+    return true;
+}
+
+function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSearch = null) {
+    if (!input) return () => {};
+
+    const DEBOUNCE_MS = 3000;
+    let timerId = null;
+    let candidateMap = new Map();
+
+    const initialDropdown = setupPlaylistEditDropdown(input, []);
+    const arrowBtn = findComboboxArrow(input);
+    const initialMenu = findComboboxMenu(input);
+    setComboboxMenuOpen(input, initialMenu, false);
+
+    const clearDebounce = () => {
+        if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+        }
+    };
+
+    const applyCandidateMeta = meta => {
+        if (!meta) return;
+        onSelectMeta(meta);
+        const menu = findComboboxMenu(input);
+        delete menu?.dataset.openedForCurrentSearch;
+        setComboboxMenuOpen(input, menu, false);
+    };
+
+    const bindMenuSelection = () => {
+        const menu = findComboboxMenu(input);
+        if (!menu || menu.dataset.candidateSelectBound === 'true') return;
+        menu.dataset.candidateSelectBound = 'true';
+
+        const handlePick = event => {
+            const optionEl = event.target.closest('li, [role="option"], .dropdown-item, button');
+            if (!optionEl) return;
+            const picked = (optionEl.dataset.value || optionEl.textContent || '').trim();
+            const matched = candidateMap.get(picked);
+            if (!matched) return;
+            event.preventDefault();
+            requestAnimationFrame(() => {
+                applyCandidateMeta(matched);
+            });
+        };
+
+        menu.addEventListener('mousedown', handlePick);
+        menu.addEventListener('click', handlePick);
+    };
+
+    const applyOptionsToExistingDropdown = labels => {
+        if (initialDropdown && typeof initialDropdown === 'object') {
+            if (typeof initialDropdown.setOptions === 'function') {
+                initialDropdown.setOptions(labels);
+                return;
+            }
+            if (typeof initialDropdown.updateOptions === 'function') {
+                initialDropdown.updateOptions(labels);
+                return;
+            }
+        }
+        syncExistingDropdownOptions(input, labels);
+    };
+
+    const updateCandidatesOnly = () => {
+        clearDebounce();
+        const candidates = searchListViewerCandidates(mode, input.value);
+        const labels = candidates.map(c => c.label);
+        candidateMap = new Map(candidates.map(c => [c.label, c]));
+
+        applyOptionsToExistingDropdown(labels);
+        const menu = findComboboxMenu(input);
+        delete menu?.dataset.openedForCurrentSearch;
+        findComboboxArrow(input);
+        bindMenuSelection();
+
+        if (typeof onAfterSearch === 'function') {
+            onAfterSearch(candidates, input);
+        }
+        return candidates;
+    };
+
+    const onInput = () => {
+        clearDebounce();
+        timerId = setTimeout(() => {
+            updateCandidatesOnly();
+        }, DEBOUNCE_MS);
+    };
+
+    const onKeyDown = event => {
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            updateCandidatesOnly();
+        }
+    };
+
+    const onChange = () => {
+        const matched = candidateMap.get(input.value.trim());
+        if (matched) {
+            applyCandidateMeta(matched);
+        }
+    };
+
+    const onArrowClick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const candidates = updateCandidatesOnly();
+        const menu = findComboboxMenu(input);
+        if (!menu) return;
+
+        const nextOpen = !isComboboxMenuOpen(menu) || (candidates.length > 0 && !menu.dataset.openedForCurrentSearch);
+        setComboboxMenuOpen(input, menu, nextOpen);
+        if (nextOpen) {
+            menu.dataset.openedForCurrentSearch = 'true';
+            input.dispatchEvent(new Event('click', { bubbles: true }));
+        } else {
+            delete menu.dataset.openedForCurrentSearch;
+        }
+    };
+
+    const onDocumentClick = event => {
+        const combobox = input.closest('.playlist-edit-combobox');
+        if (combobox && combobox.contains(event.target)) return;
+        const menu = findComboboxMenu(input);
+        delete menu?.dataset.openedForCurrentSearch;
+        setComboboxMenuOpen(input, menu, false);
+    };
+
+    bindMenuSelection();
+    input.addEventListener('input', onInput);
+    input.addEventListener('keydown', onKeyDown);
+    input.addEventListener('change', onChange);
+    arrowBtn?.addEventListener('click', onArrowClick);
+    document.addEventListener('click', onDocumentClick);
+
+    return () => {
+        clearDebounce();
+        input.removeEventListener('input', onInput);
+        input.removeEventListener('keydown', onKeyDown);
+        input.removeEventListener('change', onChange);
+        arrowBtn?.removeEventListener('click', onArrowClick);
+        document.removeEventListener('click', onDocumentClick);
+        if (typeof initialDropdown === 'function') {
+            initialDropdown();
+        } else if (initialDropdown && typeof initialDropdown.destroy === 'function') {
+            initialDropdown.destroy();
+        }
+    };
+}
+
 function openPlaylistUpdateDialog() {
     // テスト用 localStorage 削除後にコメントアウトする
     // clearPlaylistUpdateLocalStorage();
@@ -321,7 +612,6 @@ function openPlaylistUpdateDialog() {
         item.series = orig.series;
         item.title = orig.title;
         item.media = orig.media;
-        // 「選択(selected)」「処理(operation)」は変更しない
         item.original = createOriginalSnapshot(orig);
     };
 
@@ -522,7 +812,7 @@ function openPlaylistUpdateDialog() {
     }
 
     let copiedResultFields = null;
-    let copiedResultItem = null; // 複写元行のハイライト判定用
+    let copiedResultItem = null;
 
     function renderResultRows() {
         resultRows.innerHTML = '';
@@ -571,7 +861,6 @@ function openPlaylistUpdateDialog() {
                 saveResultItems();
             });
 
-            // リスト部の「➡️（複写）」：対象行の「分類」「フォルダ」「シリーズ」をメモリー内に退避し、複写元行をハイライト
             tr.querySelector('.playlist-update-copy-btn').addEventListener('click', () => {
                 copiedResultFields = {
                     category: item.category ?? '',
@@ -584,7 +873,6 @@ function openPlaylistUpdateDialog() {
                     `複写しました（分類: ${copiedResultFields.category} / フォルダ: ${copiedResultFields.folder} / シリーズ: ${copiedResultFields.series}）`;
             });
 
-            // リスト部の「⬅️（貼付）」：退避済みの「分類」「フォルダ」「シリーズ」で上書（未退避時は何もしない）
             tr.querySelector('.playlist-update-paste-btn').addEventListener('click', () => {
                 if (!copiedResultFields) return;
                 item.category = copiedResultFields.category;
@@ -596,7 +884,6 @@ function openPlaylistUpdateDialog() {
                 $('playlist-update-status-message').textContent = '退避した分類・フォルダ・シリーズを貼り付けました。';
             });
 
-            // リスト部の「↩️（取消）」：該当行の編集値のみを「↔️ 比較」実行時の値に戻す（「選択」「処理」は維持）
             tr.querySelector('.playlist-update-cancel-btn').addEventListener('click', () => {
                 restoreResultItemFields(item);
                 renderResultRows();
@@ -622,12 +909,15 @@ function openPlaylistUpdateDialog() {
     renderResultRows();
     const activeResultItem = resultItems.find(item => item.active) || resultItems[0] || null;
     applyResultToEdit(activeResultItem);
+
     const mediaCategoryInput = $('playlist-update-media-category');
     const resultCategoryInput = $('playlist-update-category');
     const seriesRatingInput = $('playlist-update-series-rating');
     const seriesNameInput = $('playlist-update-series-name');
     const titleRatingInput = $('playlist-update-title-rating');
     const titleNameInput = $('playlist-update-title-name');
+    const statusMessageEl = $('playlist-update-status-message');
+
     const activeMediaItem = mediaItems.find(item => item.active) || mediaItems[0] || null;
     mediaCategoryInput.value = activeMediaItem?.category || '';
     $('playlist-update-media-folder').value = activeMediaItem?.folder || '';
@@ -635,14 +925,23 @@ function openPlaylistUpdateDialog() {
 
     const categories = [...new Set(appState.rawItems.map(item => item.category).filter(Boolean))]
         .sort((left, right) => left.localeCompare(right, 'ja'));
-    const seriesOptions = [...new Set([
-        ...appState.rawItems.map(item => item.series).filter(Boolean),
-        ...resultItems.map(item => item.series.split('_').slice(3).join('_')).filter(Boolean)
-    ])].sort((left, right) => left.localeCompare(right, 'ja'));
-    const titleOptions = [...new Set([
-        ...appState.rawItems.map(item => item.title).filter(Boolean),
-        ...resultItems.map(item => item.title.split('_').slice(3).join('_')).filter(Boolean)
-    ])].sort((left, right) => left.localeCompare(right, 'ja'));
+
+    const applySeriesMetaToEdit = meta => {
+        $('playlist-update-series-kana').value = meta.kana;
+        $('playlist-update-series-period').value = meta.periodOrDate;
+        $('playlist-update-series-rating').value = meta.rating;
+        $('playlist-update-series-name').value = meta.name;
+        syncActiveResultFromEdit();
+    };
+
+    const applyTitleMetaToEdit = meta => {
+        $('playlist-update-title-kana').value = meta.kana;
+        $('playlist-update-title-date').value = meta.periodOrDate;
+        $('playlist-update-title-rating').value = meta.rating;
+        $('playlist-update-title-name').value = meta.name;
+        syncActiveResultFromEdit();
+    };
+
     const dropdownCleanups = [
         setupPlaylistEditDropdown(mediaCategoryInput, categories),
         setupPlaylistEditDropdown(resultCategoryInput, categories),
@@ -653,7 +952,16 @@ function openPlaylistUpdateDialog() {
         ),
         setupRatingDropdownPlacement(
             seriesNameInput,
-            setupPlaylistEditDropdown(seriesNameInput, seriesOptions)
+            createDebouncedCandidateDropdown(
+                seriesNameInput,
+                'series',
+                applySeriesMetaToEdit,
+                candidates => {
+                    if (statusMessageEl) {
+                        statusMessageEl.textContent = `シリーズ候補を ${candidates.length} 件取得しました。`;
+                    }
+                }
+            )
         ),
         setupPlaylistEditDropdown($('playlist-update-title-kana'), PLAYLIST_EDIT_KANA_OPTIONS),
         setupRatingDropdownPlacement(
@@ -662,7 +970,16 @@ function openPlaylistUpdateDialog() {
         ),
         setupRatingDropdownPlacement(
             titleNameInput,
-            setupPlaylistEditDropdown(titleNameInput, titleOptions)
+            createDebouncedCandidateDropdown(
+                titleNameInput,
+                'title',
+                applyTitleMetaToEdit,
+                candidates => {
+                    if (statusMessageEl) {
+                        statusMessageEl.textContent = `タイトル候補を ${candidates.length} 件取得しました。`;
+                    }
+                }
+            )
         )
     ];
 
@@ -753,7 +1070,6 @@ function openPlaylistUpdateDialog() {
         return [];
     };
 
-    // プレイリスト内容キャッシュ（比較処理と「📝（自動編集）」で共有）
     const playlistEntriesCache = new Map();
     const readPlaylistEntriesCached = async (playlistPath) => {
         if (!playlistPath) return [];
@@ -967,7 +1283,6 @@ function openPlaylistUpdateDialog() {
         renderResultRows();
         saveResultItems();
     });
-    // 見出し部の「↩️（取消）」：全行の編集値を「↔️ 比較」実行時の値に戻す（「選択」「処理」は維持）
     $('playlist-update-result-cancel-all').addEventListener('click', () => {
         resultItems.forEach(item => restoreResultItemFields(item));
         renderResultRows();
@@ -1074,7 +1389,6 @@ function openPlaylistUpdateDialog() {
         };
 
         try {
-            // 処理１：「比較結果」のリストをクリア
             playlistEntriesCache.clear();
             resultItems.length = 0;
             renderResultRows();
@@ -1091,7 +1405,6 @@ function openPlaylistUpdateDialog() {
                 return;
             }
 
-            // 処理２：パスA取得
             const normalizeCategory = (value) => String(value ?? '').trim();
             const makeCompareKey = (category, normPath) =>
                 `${normalizeCategory(category)}::${normPath}`;
@@ -1109,12 +1422,7 @@ function openPlaylistUpdateDialog() {
                 const category = normalizeCategory(m.category);
                 const folder = m.folder.trim();
                 const norm = normalizeComparePath(folder);
-                return {
-                    category,
-                    categoryNorm: category,
-                    folder,
-                    norm
-                };
+                return { category, categoryNorm: category, folder, norm };
             });
 
             const listViewerItems = Array.isArray(appState.rawItems) ? appState.rawItems : [];
@@ -1202,7 +1510,6 @@ function openPlaylistUpdateDialog() {
                 }
             }
 
-            // 処理３：パスB取得
             const pathBEntries = [];
             const pathBMap = new Map();
 
@@ -1238,7 +1545,6 @@ function openPlaylistUpdateDialog() {
                 }
             }
 
-            // 処理４：パスAとパスBを比較
             const pickBestPathAEntry = (candidates) => {
                 if (!Array.isArray(candidates) || candidates.length === 0) return null;
                 return (
@@ -1342,10 +1648,6 @@ function openPlaylistUpdateDialog() {
         if (typeof showToast === 'function') showToast(`プレイリスト更新: ${count}件`);
     });
 
-    /**
-     * 「シリーズ」「タイトル」を C_D_E_F / G_H_I_J 形式へ組み立てる
-     * （既存の setEditFieldsFromAutoValues と同じ A〜J 契約を想定）
-     */
     function buildAutoEditedRowFields(autoValues, mediaPath) {
         const a = (autoValues.A ?? '').trim();
         const b = (autoValues.B ?? '').trim();
@@ -1363,7 +1665,6 @@ function openPlaylistUpdateDialog() {
             folder: b,
             series: `${c}_${d}_${e}_${f}`,
             title: `${g}_${h}_${i}_${j}`,
-            // 必要であれば個別フィールドも保持（既存構造に合わせて利用）
             seriesKana: c,
             seriesPeriod: d,
             seriesRating: e,
@@ -1376,9 +1677,6 @@ function openPlaylistUpdateDialog() {
         };
     }
 
-    /**
-     * 既存 parseMediaFolderElements が無い/未対応の場合のフォールバック用パーサ
-     */
     function parseMediaFolderFallback(mediaPath) {
         const folderPart = typeof getFolderPartForAutoEdit === 'function'
             ? getFolderPartForAutoEdit(mediaPath)
@@ -1386,7 +1684,6 @@ function openPlaylistUpdateDialog() {
         const segments = folderPart.split(/[\\/]/).filter(Boolean);
         const lastFolderRaw = segments.at(-1) || '';
 
-        // "(**)_" を除去
         const cleaned = lastFolderRaw.replace(/^\([^)]*\)_/, '');
         const parts = cleaned.split('_');
 
@@ -1418,7 +1715,6 @@ function openPlaylistUpdateDialog() {
         const autoEditBtn = $('playlist-update-auto-edit');
         const statusEl = $('playlist-update-status-message');
 
-        // 「シリーズ」と「タイトル」が両方ともに空欄の行を抽出
         const targetItems = resultItems.filter(item => {
             const seriesEmpty = !(item.series ?? '').trim();
             const titleEmpty = !(item.title ?? '').trim();
@@ -1454,7 +1750,6 @@ function openPlaylistUpdateDialog() {
                     const parsed = typeof parseMediaFolderElements === 'function'
                         ? parseMediaFolderElements(mediaPath)
                         : parseMediaFolderFallback(mediaPath);
-
                     autoValues = {
                         A: findMatchingCategoryFromMediaFolders(mediaDirNorm),
                         B: '',
