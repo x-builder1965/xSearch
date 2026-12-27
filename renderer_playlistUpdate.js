@@ -422,28 +422,32 @@ function syncExistingDropdownOptions(input, labels) {
 function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSearch = null) {
     if (!input) return () => {};
 
-    const DEBOUNCE_MS = 3000;
-    let timerId = null;
     let candidateMap = new Map();
 
     const initialDropdown = setupPlaylistEditDropdown(input, []);
     const arrowBtn = findComboboxArrow(input);
-    const initialMenu = findComboboxMenu(input);
-    setComboboxMenuOpen(input, initialMenu, false);
 
-    const clearDebounce = () => {
-        if (timerId !== null) {
-            clearTimeout(timerId);
-            timerId = null;
-        }
+    const closeMenu = () => {
+        const menu = findComboboxMenu(input);
+        if (!menu) return;
+        menu.dataset.manualOpen = 'false';
+        setComboboxMenuOpen(input, menu, false);
     };
+
+    const openMenuWithCandidates = () => {
+        const menu = findComboboxMenu(input);
+        if (!menu) return;
+        updateCandidatesOnly();
+        menu.dataset.manualOpen = 'true';
+        setComboboxMenuOpen(input, menu, true);
+    };
+
+    closeMenu();
 
     const applyCandidateMeta = meta => {
         if (!meta) return;
         onSelectMeta(meta);
-        const menu = findComboboxMenu(input);
-        delete menu?.dataset.openedForCurrentSearch;
-        setComboboxMenuOpen(input, menu, false);
+        closeMenu();
     };
 
     const bindMenuSelection = () => {
@@ -458,13 +462,14 @@ function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSear
             const matched = candidateMap.get(picked);
             if (!matched) return;
             event.preventDefault();
+            event.stopPropagation();
             requestAnimationFrame(() => {
                 applyCandidateMeta(matched);
             });
         };
 
-        menu.addEventListener('mousedown', handlePick);
-        menu.addEventListener('click', handlePick);
+        menu.addEventListener('mousedown', handlePick, true);
+        menu.addEventListener('click', handlePick, true);
     };
 
     const applyOptionsToExistingDropdown = labels => {
@@ -482,14 +487,11 @@ function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSear
     };
 
     const updateCandidatesOnly = () => {
-        clearDebounce();
         const candidates = searchListViewerCandidates(mode, input.value);
         const labels = candidates.map(c => c.label);
         candidateMap = new Map(candidates.map(c => [c.label, c]));
 
         applyOptionsToExistingDropdown(labels);
-        const menu = findComboboxMenu(input);
-        delete menu?.dataset.openedForCurrentSearch;
         findComboboxArrow(input);
         bindMenuSelection();
 
@@ -499,20 +501,6 @@ function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSear
         return candidates;
     };
 
-    const onInput = () => {
-        clearDebounce();
-        timerId = setTimeout(() => {
-            updateCandidatesOnly();
-        }, DEBOUNCE_MS);
-    };
-
-    const onKeyDown = event => {
-        if (event.key === 'Enter' && !event.isComposing) {
-            event.preventDefault();
-            updateCandidatesOnly();
-        }
-    };
-
     const onChange = () => {
         const matched = candidateMap.get(input.value.trim());
         if (matched) {
@@ -520,44 +508,46 @@ function createDebouncedCandidateDropdown(input, mode, onSelectMeta, onAfterSear
         }
     };
 
+    const onArrowPointerDown = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+    };
+
     const onArrowClick = event => {
         event.preventDefault();
         event.stopPropagation();
-        const candidates = updateCandidatesOnly();
+        event.stopImmediatePropagation();
+
         const menu = findComboboxMenu(input);
         if (!menu) return;
 
-        const nextOpen = !isComboboxMenuOpen(menu) || (candidates.length > 0 && !menu.dataset.openedForCurrentSearch);
-        setComboboxMenuOpen(input, menu, nextOpen);
-        if (nextOpen) {
-            menu.dataset.openedForCurrentSearch = 'true';
-            input.dispatchEvent(new Event('click', { bubbles: true }));
+        const currentlyOpen = menu.dataset.manualOpen === 'true' || isComboboxMenuOpen(menu);
+        if (currentlyOpen) {
+            closeMenu();
         } else {
-            delete menu.dataset.openedForCurrentSearch;
+            openMenuWithCandidates();
         }
     };
 
     const onDocumentClick = event => {
         const combobox = input.closest('.playlist-edit-combobox');
         if (combobox && combobox.contains(event.target)) return;
-        const menu = findComboboxMenu(input);
-        delete menu?.dataset.openedForCurrentSearch;
-        setComboboxMenuOpen(input, menu, false);
+        closeMenu();
     };
 
     bindMenuSelection();
-    input.addEventListener('input', onInput);
-    input.addEventListener('keydown', onKeyDown);
     input.addEventListener('change', onChange);
-    arrowBtn?.addEventListener('click', onArrowClick);
+    arrowBtn?.addEventListener('pointerdown', onArrowPointerDown, true);
+    arrowBtn?.addEventListener('mousedown', onArrowPointerDown, true);
+    arrowBtn?.addEventListener('click', onArrowClick, true);
     document.addEventListener('click', onDocumentClick);
 
     return () => {
-        clearDebounce();
-        input.removeEventListener('input', onInput);
-        input.removeEventListener('keydown', onKeyDown);
         input.removeEventListener('change', onChange);
-        arrowBtn?.removeEventListener('click', onArrowClick);
+        arrowBtn?.removeEventListener('pointerdown', onArrowPointerDown, true);
+        arrowBtn?.removeEventListener('mousedown', onArrowPointerDown, true);
+        arrowBtn?.removeEventListener('click', onArrowClick, true);
         document.removeEventListener('click', onDocumentClick);
         if (typeof initialDropdown === 'function') {
             initialDropdown();
@@ -865,12 +855,13 @@ function openPlaylistUpdateDialog() {
                 copiedResultFields = {
                     category: item.category ?? '',
                     folder: item.folder ?? '',
-                    series: item.series ?? ''
+                    series: item.series ?? '',
+                    title: item.title ?? ''
                 };
                 copiedResultItem = item;
                 renderResultRows();
                 $('playlist-update-status-message').textContent =
-                    `複写しました（分類: ${copiedResultFields.category} / フォルダ: ${copiedResultFields.folder} / シリーズ: ${copiedResultFields.series}）`;
+                    `複写しました（分類: ${copiedResultFields.category} / フォルダ: ${copiedResultFields.folder} / シリーズ: ${copiedResultFields.series} / タイトル: ${copiedResultFields.title}）`;
             });
 
             tr.querySelector('.playlist-update-paste-btn').addEventListener('click', () => {
@@ -878,10 +869,11 @@ function openPlaylistUpdateDialog() {
                 item.category = copiedResultFields.category;
                 item.folder = copiedResultFields.folder;
                 item.series = copiedResultFields.series;
+                item.title = copiedResultFields.title;
                 renderResultRows();
                 saveResultItems();
                 if (item.active) applyResultToEdit(item);
-                $('playlist-update-status-message').textContent = '退避した分類・フォルダ・シリーズを貼り付けました。';
+                $('playlist-update-status-message').textContent = '退避した分類・フォルダ・シリーズ・タイトルを貼り付けました。';
             });
 
             tr.querySelector('.playlist-update-cancel-btn').addEventListener('click', () => {
@@ -1517,6 +1509,10 @@ function openPlaylistUpdateDialog() {
                 const mediaFolder = selectedMediaFolders[i];
                 const folderPath = mediaFolder.folder.trim();
                 const category = normalizeCategory(mediaFolder.category);
+
+                lastProgressMessage = '';
+                if (typeof hideToast === 'function') hideToast();
+                updateCompareProgress(`比較中...（${folderPath}）`);
 
                 const extensions = (mediaFolder.extension || '')
                     .split(',')
