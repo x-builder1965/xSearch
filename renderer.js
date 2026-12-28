@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerFilterClearBtnClick();
     // 📝（プレイリスト編集ボタン）ベントのリスナー登録
     registerPlaylistEditBtnClick();
-    // ↔️（プレイリスト更新ボタン）ベントのリスナー登録
+    // ↔️（メディア編集ボタン）ベントのリスナー登録
     registerPlaylistUpdateBtnClick();
     // ✨（AI検索ボタン）クリックイベントのリスナー登録
     registerFilterAiBtnClick();
@@ -272,7 +272,7 @@ async function setupHTMLLoad() {
             if (template) document.body.appendChild(template);
         }
 
-        // プレイリスト更新ダイアログの読み込みと画面への反映
+        // メディア編集ダイアログの読み込みと画面への反映
         const playlistUpdateRes = await fetch('index_playlistUpdate.html');
         if (playlistUpdateRes.ok) {
             const htmlText = await playlistUpdateRes.text();

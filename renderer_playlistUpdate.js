@@ -55,7 +55,7 @@ function setupPlaylistUpdateWindowControls(box) {
                 height: rect.height
             }));
         } catch (error) {
-            console.error('【エラー】プレイリスト更新ダイアログの位置・サイズ保存に失敗:', error);
+            console.error('【エラー】メディア編集ダイアログの位置・サイズ保存に失敗:', error);
         }
     };
 
@@ -75,7 +75,7 @@ function setupPlaylistUpdateWindowControls(box) {
             box.style.top = `${Math.min(saved.top, window.innerHeight - height)}px`;
         }
     } catch (error) {
-        console.error('【エラー】プレイリスト更新ダイアログの位置・サイズ復元に失敗:', error);
+        console.error('【エラー】メディア編集ダイアログの位置・サイズ復元に失敗:', error);
     }
 
     const initialRect = box.getBoundingClientRect();

@@ -1890,7 +1890,7 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
     }
 });
 
-// プレイリスト更新計画を反映する処理
+// メディア編集計画を反映する処理
 ipcMain.handle('app:applyPlaylistUpdatePlans', async (event, plans) => {
     if (!Array.isArray(plans) || plans.length === 0) {
         throw new Error('反映対象のプレイリストが指定されていません。');
