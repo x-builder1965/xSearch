@@ -1659,7 +1659,7 @@ function openPlaylistUpdateDialog() {
                 ? selectedMediaFolders[0].folder.trim()
                 : `${selectedMediaFolders[0].folder.trim()} 他${selectedMediaFolders.length - 1}件`;
             if (typeof hideToast === 'function') hideToast();
-            updateCompareProgress(`比較中...（${folderSummary}）`);
+            updateCompareProgress(`準備中...（${folderSummary}）`);
 
             for (const item of listViewerItems) {
                 const playlistPath = item.path || item.filePath || item.fullPath || '';
