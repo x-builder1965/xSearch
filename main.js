@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.01.0';
+// version   = 'Ver3.05.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1888,4 +1888,80 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
         console.error('【エラー】メディアファイル再帰検索に失敗:', folderPath, error);
         return { success: false, message: error.message || 'メディアファイルの検索に失敗しました。', files: [] };
     }
+});
+
+// プレイリスト更新計画を反映する処理
+ipcMain.handle('app:applyPlaylistUpdatePlans', async (event, plans) => {
+    if (!Array.isArray(plans) || plans.length === 0) {
+        throw new Error('反映対象のプレイリストが指定されていません。');
+    }
+
+    const results = [];
+
+    for (const plan of plans) {
+        const playlistPath = String(plan?.playlistPath ?? '').trim();
+        const categoryRootPath = String(plan?.categoryRootPath ?? '').trim();
+        const mediaPaths = Array.isArray(plan?.mediaPaths)
+            ? plan.mediaPaths.map(p => String(p ?? '').trim()).filter(Boolean)
+            : [];
+        const mediaFolders = Array.isArray(plan?.mediaFolders)
+            ? plan.mediaFolders.map(p => String(p ?? '').trim()).filter(Boolean)
+            : [];
+        const isEmpty = Boolean(plan?.isEmpty) || mediaPaths.length === 0;
+
+        if (!playlistPath) {
+            throw new Error('プレイリストファイルパスが空です。');
+        }
+        if (path.extname(playlistPath).toLowerCase() !== '.amppl') {
+            throw new Error(`対象ファイルは .amppl ではありません: ${playlistPath}`);
+        }
+
+        const resolvedPlaylist = path.resolve(playlistPath);
+        const resolvedCategoryRoot = categoryRootPath
+            ? path.resolve(categoryRootPath)
+            : path.dirname(resolvedPlaylist);
+
+        if (isEmpty) {
+            try {
+                await fs.access(resolvedPlaylist);
+                await shell.trashItem(resolvedPlaylist);
+            } catch (error) {
+                if (error.code !== 'ENOENT') {
+                    throw new Error(`プレイリストファイルの削除に失敗しました: ${resolvedPlaylist}\n${error.message}`);
+                }
+            }
+
+            try {
+                const parentDir = path.dirname(resolvedPlaylist);
+                const rootGuardDir = path.dirname(resolvedCategoryRoot);
+                if (isPathAtOrBelow(resolvedCategoryRoot, parentDir) && parentDir !== resolvedCategoryRoot) {
+                    await removeEmptyPlaylistParents(parentDir, rootGuardDir, resolvedCategoryRoot);
+                }
+            } catch (error) {
+                throw new Error(`空フォルダの削除に失敗しました: ${path.dirname(resolvedPlaylist)}\n${error.message}`);
+            }
+
+            results.push({
+                playlistPath: resolvedPlaylist,
+                action: 'deleted',
+                count: 0
+            });
+        } else {
+            for (const folderPath of mediaFolders) {
+                await fs.mkdir(path.resolve(folderPath), { recursive: true });
+            }
+            await fs.mkdir(path.dirname(resolvedPlaylist), { recursive: true });
+
+            const content = `${mediaPaths.join('\r\n')}\r\n`;
+            await fs.writeFile(resolvedPlaylist, content, 'utf-8');
+
+            results.push({
+                playlistPath: resolvedPlaylist,
+                action: 'saved',
+                count: mediaPaths.length
+            });
+        }
+    }
+
+    return results;
 });
