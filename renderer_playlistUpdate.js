@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.05.0';
+// version   = 'Ver3.06.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -921,8 +921,92 @@ function openPlaylistUpdateDialog() {
         selectAll.indeterminate = selectedCount > 0 && selectedCount < resultItems.length;
     }
 
+    const normalizeFolderForExclusive = (folderValue) => {
+        const trimmed = String(folderValue ?? '').trim();
+        if (!trimmed) return '';
+        return typeof normalizeComparePath === 'function'
+            ? normalizeComparePath(trimmed)
+            : trimmed.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    };
+
+    let isApplyingMediaSelectAll = false;
+
+    function hasPartialMediaSelection() {
+        if (!Array.isArray(mediaItems) || mediaItems.length === 0) return false;
+        const selectedCount = mediaItems.filter(item => Boolean(item?.selected)).length;
+        return selectedCount > 0 && selectedCount < mediaItems.length;
+    }
+
+    function applyMediaSelectAll(checked) {
+        if (!Array.isArray(mediaItems) || isApplyingMediaSelectAll) return;
+        isApplyingMediaSelectAll = true;
+
+        try {
+            if (!checked) {
+                mediaItems.forEach(item => {
+                    item.selected = false;
+                });
+            } else {
+                const seenFolders = new Set();
+                mediaItems.forEach(item => {
+                    const folderNorm = normalizeFolderForExclusive(item.folder);
+                    if (!folderNorm) {
+                        item.selected = true;
+                        return;
+                    }
+                    if (seenFolders.has(folderNorm)) {
+                        item.selected = false;
+                    } else {
+                        seenFolders.add(folderNorm);
+                        item.selected = true;
+                    }
+                });
+            }
+
+            saveMediaItems();
+            renderMediaRows();
+        } finally {
+            isApplyingMediaSelectAll = false;
+        }
+    }
+
+    function bindMediaSelectAllExclusive() {
+        const currentEl = $('playlist-update-media-select-all');
+        if (!currentEl || currentEl.dataset.exclusiveBound === 'true') return;
+
+        const cleanEl = currentEl.cloneNode(true);
+        cleanEl.dataset.exclusiveBound = 'true';
+        currentEl.replaceWith(cleanEl);
+
+        let wasPartialOnPointerDown = false;
+
+        const capturePartialState = (event) => {
+            if (isApplyingMediaSelectAll) return;
+            wasPartialOnPointerDown = Boolean(event.currentTarget.indeterminate) || hasPartialMediaSelection();
+        };
+
+        cleanEl.addEventListener('pointerdown', capturePartialState);
+        cleanEl.addEventListener('keydown', event => {
+            if (event.key === ' ') capturePartialState(event);
+        });
+
+        cleanEl.addEventListener('change', event => {
+            if (isApplyingMediaSelectAll) return;
+
+            // 部分ON状態（indeterminate または一部行のみON）からクリックされた場合は全OFFへ倒す
+            const targetChecked = wasPartialOnPointerDown ? false : Boolean(event.target.checked);
+            wasPartialOnPointerDown = false;
+
+            event.target.indeterminate = false;
+            event.target.checked = targetChecked;
+            applyMediaSelectAll(targetChecked);
+        });
+    }
+
     function renderMediaRows() {
+        bindMediaSelectAllExclusive();
         mediaRows.innerHTML = '';
+
         mediaItems.forEach((item, index) => {
             const tr = document.createElement('tr');
             if (item.active) tr.classList.add('active');
@@ -934,7 +1018,24 @@ function openPlaylistUpdateDialog() {
                 <td><button type="button" title="行削除">🗑️</button></td>`;
             const checks = tr.querySelectorAll('input[type="checkbox"]');
             checks[0].addEventListener('change', event => {
-                item.selected = event.target.checked;
+                const checked = event.target.checked;
+                item.selected = checked;
+
+                if (checked) {
+                    const targetFolderNorm = normalizeFolderForExclusive(item.folder);
+                    if (targetFolderNorm) {
+                        const rowElements = mediaRows.querySelectorAll('tr');
+                        mediaItems.forEach((otherItem, otherIndex) => {
+                            if (otherIndex === index) return;
+                            if (normalizeFolderForExclusive(otherItem.folder) === targetFolderNorm) {
+                                otherItem.selected = false;
+                                const otherCheckbox = rowElements[otherIndex]?.querySelector('input[type="checkbox"]');
+                                if (otherCheckbox) otherCheckbox.checked = false;
+                            }
+                        });
+                    }
+                }
+
                 updateMediaSelectAll();
                 saveMediaItems();
             });
@@ -1577,11 +1678,6 @@ function openPlaylistUpdateDialog() {
         });
     }
 
-    $('playlist-update-media-select-all').addEventListener('change', event => {
-        mediaItems.forEach(item => item.selected = event.target.checked);
-        renderMediaRows();
-        saveMediaItems();
-    });
     $('playlist-update-media-delete-all').addEventListener('click', () => {
         mediaItems.splice(0, mediaItems.length);
         renderMediaRows();
