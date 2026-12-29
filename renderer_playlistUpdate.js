@@ -2,11 +2,12 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.07.0';
+// version   = 'Ver3.08.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
     mediaToggle: 'playlist_update_media_content_expanded',
+    mediaListHeight: 'playlist_update_media_list_height', // 追加
     mediaFolders: 'playlist_update_media_folders',
     resultItems: 'playlist_update_result_items'
 });
@@ -183,6 +184,107 @@ function setupPlaylistUpdateWindowControls(box) {
         header?.removeEventListener('pointerdown', onPointerDown);
         header?.removeEventListener('click', onMediaToggleClick);
         resizeObserver.disconnect();
+    };
+}
+
+function setupMediaListResizeControl(box) {
+    const mediaList = box.querySelector('.playlist-update-media-list');
+    if (!mediaList) return () => {};
+
+    const storageKey = PLAYLIST_UPDATE_STORAGE_KEYS.mediaListHeight;
+    const minHeight = 80;
+
+    // 保存されている高さを復元
+    const restoreHeight = () => {
+        try {
+            const saved = Number(localStorage.getItem(storageKey));
+            if (Number.isFinite(saved) && saved >= minHeight) {
+                mediaList.style.height = `${saved}px`;
+                mediaList.style.maxHeight = 'none';
+            }
+        } catch (error) {
+            console.error('【エラー】メディア検索フォルダリストの高さ復元に失敗:', error);
+        }
+    };
+
+    const saveHeight = height => {
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(Math.round(height)));
+        } catch (error) {
+            console.error('【エラー】メディア検索フォルダリストの高さ保存に失敗:', error);
+        }
+    };
+
+    // 既存ハンドルがあれば再利用、なければ下部へ生成
+    let handle = box.querySelector('.playlist-update-media-resize-handle');
+    if (!handle) {
+        handle = document.createElement('div');
+        handle.className = 'playlist-update-media-resize-handle';
+        handle.title = 'ドラッグして高さを変更';
+        handle.style.height = '6px';
+        handle.style.cursor = 'ns-resize';
+        handle.style.userSelect = 'none';
+        handle.style.touchAction = 'none';
+        handle.style.background = 'transparent';
+        mediaList.insertAdjacentElement('afterend', handle);
+    }
+
+    let resizeState = null;
+
+    const onPointerMove = event => {
+        if (!resizeState) return;
+        const deltaY = event.clientY - resizeState.startY;
+        const maxHeight = Math.max(minHeight, window.innerHeight - 220);
+        const nextHeight = Math.min(Math.max(minHeight, resizeState.startHeight + deltaY), maxHeight);
+        mediaList.style.height = `${nextHeight}px`;
+        mediaList.style.maxHeight = 'none';
+    };
+
+    const onPointerUp = () => {
+        if (!resizeState) return;
+        resizeState = null;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        handle.style.background = 'transparent';
+        document.removeEventListener('pointermove', onPointerMove);
+        document.removeEventListener('pointerup', onPointerUp);
+        document.removeEventListener('pointercancel', onPointerUp);
+        saveHeight(mediaList.getBoundingClientRect().height);
+    };
+
+    const onPointerDown = event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        resizeState = {
+            startY: event.clientY,
+            startHeight: mediaList.getBoundingClientRect().height
+        };
+        document.body.style.cursor = 'ns-resize';
+        document.body.style.userSelect = 'none';
+        handle.style.background = 'rgba(173, 83, 212, 0.45)';
+        document.addEventListener('pointermove', onPointerMove);
+        document.addEventListener('pointerup', onPointerUp);
+        document.addEventListener('pointercancel', onPointerUp);
+    };
+
+    const onPointerEnter = () => {
+        if (!resizeState) handle.style.background = 'rgba(255, 255, 255, 0.16)';
+    };
+    const onPointerLeave = () => {
+        if (!resizeState) handle.style.background = 'transparent';
+    };
+
+    restoreHeight();
+    handle.addEventListener('pointerdown', onPointerDown);
+    handle.addEventListener('pointerenter', onPointerEnter);
+    handle.addEventListener('pointerleave', onPointerLeave);
+
+    return () => {
+        onPointerUp();
+        handle.removeEventListener('pointerdown', onPointerDown);
+        handle.removeEventListener('pointerenter', onPointerEnter);
+        handle.removeEventListener('pointerleave', onPointerLeave);
     };
 }
 
@@ -784,6 +886,7 @@ function openPlaylistUpdateDialog() {
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     const cleanupWindowControls = setupPlaylistUpdateWindowControls(box);
+    const cleanupMediaListResize = setupMediaListResizeControl(box); // 追加
 
     const $ = id => document.getElementById(id);
     const rootInput = $('playlist-update-root');
@@ -1333,10 +1436,38 @@ function openPlaylistUpdateDialog() {
     box.style.cursor = '';
 
     $('playlist-update-media-add').addEventListener('click', () => {
+        const activeIndex = mediaItems.findIndex(item => item.active);
+        const newItem = {
+            selected: true,
+            category: '',
+            folder: '',
+            extension: 'mp4, mkv',
+            active: true
+        };
+
         mediaItems.forEach(item => item.active = false);
-        mediaItems.push({ selected: true, category: '', folder: '', extension: 'mp4, mkv', active: true });
+
+        let insertedIndex;
+        if (activeIndex >= 0) {
+            // 行選択時：リストの選択行の位置に空行を追加（元の選択行はその下に移動）
+            mediaItems.splice(activeIndex, 0, newItem);
+            insertedIndex = activeIndex;
+        } else {
+            // 行未選択時：リストの最後に空行を追加
+            mediaItems.push(newItem);
+            insertedIndex = mediaItems.length - 1;
+        }
+
         renderMediaRows();
         saveMediaItems();
+
+        // 編集欄も追加した空行の内容に同期
+        $('playlist-update-media-category').value = newItem.category;
+        $('playlist-update-media-folder').value = newItem.folder;
+        $('playlist-update-media-extension').value = newItem.extension;
+
+        // 追加行を画面内に表示されるようスクロール
+        requestAnimationFrame(() => scrollMediaRowIntoView(insertedIndex));
     });
 
     function scrollMediaRowIntoView(index, behavior = 'auto') {
@@ -1705,6 +1836,7 @@ function openPlaylistUpdateDialog() {
     const closeDialog = () => {
         playlistEntriesCache.clear();
         dropdownCleanups.forEach(cleanup => cleanup());
+        if (typeof cleanupMediaListResize === 'function') cleanupMediaListResize(); // 追加
         if (typeof cleanupWindowControls === 'function') cleanupWindowControls();
         overlay.remove();
     };
