@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.05.0';
+ * version   = 'Ver3.07.0';
  * --------------------------------------------------------------------- */
 :root {
     --playlist-update-bg: #2d2d2d;
@@ -250,11 +250,11 @@
 }
 .playlist-update-media-list th:nth-child(2),
 .playlist-update-media-list td:nth-child(2) {
-    width: 35%; /* 分類 */
+    width: 20%; /* 分類 */
 }
 .playlist-update-media-list th:nth-child(3),
 .playlist-update-media-list td:nth-child(3) {
-    width: 35%; /* フォルダ */
+    width: 50%; /* フォルダ */
 }
 .playlist-update-media-list th:nth-child(4),
 .playlist-update-media-list td:nth-child(4) {

@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.06.0';
+// version   = 'Ver3.07.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -908,6 +908,7 @@ function openPlaylistUpdateDialog() {
 
     function updateMediaSelectAll() {
         const selectAll = $('playlist-update-media-select-all');
+        if (!selectAll) return;
         const selectedCount = mediaItems.filter(item => item.selected).length;
         selectAll.checked = mediaItems.length > 0 && selectedCount === mediaItems.length;
         selectAll.indeterminate = selectedCount > 0 && selectedCount < mediaItems.length;
@@ -921,13 +922,8 @@ function openPlaylistUpdateDialog() {
         selectAll.indeterminate = selectedCount > 0 && selectedCount < resultItems.length;
     }
 
-    const normalizeFolderForExclusive = (folderValue) => {
-        const trimmed = String(folderValue ?? '').trim();
-        if (!trimmed) return '';
-        return typeof normalizeComparePath === 'function'
-            ? normalizeComparePath(trimmed)
-            : trimmed.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-    };
+    const normalizeCategoryForGroupSelect = (categoryValue) =>
+        String(categoryValue ?? '').trim();
 
     let isApplyingMediaSelectAll = false;
 
@@ -942,26 +938,10 @@ function openPlaylistUpdateDialog() {
         isApplyingMediaSelectAll = true;
 
         try {
-            if (!checked) {
-                mediaItems.forEach(item => {
-                    item.selected = false;
-                });
-            } else {
-                const seenFolders = new Set();
-                mediaItems.forEach(item => {
-                    const folderNorm = normalizeFolderForExclusive(item.folder);
-                    if (!folderNorm) {
-                        item.selected = true;
-                        return;
-                    }
-                    if (seenFolders.has(folderNorm)) {
-                        item.selected = false;
-                    } else {
-                        seenFolders.add(folderNorm);
-                        item.selected = true;
-                    }
-                });
-            }
+            const nextSelected = Boolean(checked);
+            mediaItems.forEach(item => {
+                item.selected = nextSelected;
+            });
 
             saveMediaItems();
             renderMediaRows();
@@ -993,7 +973,6 @@ function openPlaylistUpdateDialog() {
         cleanEl.addEventListener('change', event => {
             if (isApplyingMediaSelectAll) return;
 
-            // 部分ON状態（indeterminate または一部行のみON）からクリックされた場合は全OFFへ倒す
             const targetChecked = wasPartialOnPointerDown ? false : Boolean(event.target.checked);
             wasPartialOnPointerDown = false;
 
@@ -1019,21 +998,25 @@ function openPlaylistUpdateDialog() {
             const checks = tr.querySelectorAll('input[type="checkbox"]');
             checks[0].addEventListener('change', event => {
                 const checked = event.target.checked;
-                item.selected = checked;
+                const targetCategory = normalizeCategoryForGroupSelect(item.category);
+                const rowElements = mediaRows.querySelectorAll('tr');
 
                 if (checked) {
-                    const targetFolderNorm = normalizeFolderForExclusive(item.folder);
-                    if (targetFolderNorm) {
-                        const rowElements = mediaRows.querySelectorAll('tr');
-                        mediaItems.forEach((otherItem, otherIndex) => {
-                            if (otherIndex === index) return;
-                            if (normalizeFolderForExclusive(otherItem.folder) === targetFolderNorm) {
-                                otherItem.selected = false;
-                                const otherCheckbox = rowElements[otherIndex]?.querySelector('input[type="checkbox"]');
-                                if (otherCheckbox) otherCheckbox.checked = false;
-                            }
-                        });
-                    }
+                    mediaItems.forEach((otherItem, otherIndex) => {
+                        const isSameCategory =
+                            normalizeCategoryForGroupSelect(otherItem.category) === targetCategory;
+                        otherItem.selected = isSameCategory;
+                        const cb = rowElements[otherIndex]?.querySelector('input[type="checkbox"]');
+                        if (cb) cb.checked = isSameCategory;
+                    });
+                } else {
+                    mediaItems.forEach((otherItem, otherIndex) => {
+                        if (normalizeCategoryForGroupSelect(otherItem.category) === targetCategory) {
+                            otherItem.selected = false;
+                            const cb = rowElements[otherIndex]?.querySelector('input[type="checkbox"]');
+                            if (cb) cb.checked = false;
+                        }
+                    });
                 }
 
                 updateMediaSelectAll();
@@ -1355,18 +1338,51 @@ function openPlaylistUpdateDialog() {
         renderMediaRows();
         saveMediaItems();
     });
-    $('playlist-update-media-up').addEventListener('click', () => {
+
+    function scrollMediaRowIntoView(index, behavior = 'auto') {
+        const container = document.querySelector('.playlist-update-media-list');
+        const tbody = $('playlist-update-media-rows');
+        const row = tbody?.children[index];
+        if (!container || !row) return;
+
+        const theadHeight = container.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+
+        const visibleTop = containerRect.top + theadHeight;
+        const visibleBottom = containerRect.bottom;
+
+        let delta = 0;
+        if (rowRect.top < visibleTop) {
+            delta = rowRect.top - visibleTop;
+        } else if (rowRect.bottom > visibleBottom) {
+            delta = rowRect.bottom - visibleBottom;
+        }
+
+        if (delta !== 0) {
+            container.scrollTo({
+                top: container.scrollTop + delta,
+                behavior
+            });
+        }
+    }
+
+    function moveMediaItem(direction) {
         const index = mediaItems.findIndex(item => item.active);
-        if (index > 0) [mediaItems[index - 1], mediaItems[index]] = [mediaItems[index], mediaItems[index - 1]];
+        const targetIndex = index + direction;
+
+        if (index < 0 || targetIndex < 0 || targetIndex >= mediaItems.length) return;
+
+        [mediaItems[index], mediaItems[targetIndex]] = [mediaItems[targetIndex], mediaItems[index]];
         renderMediaRows();
         saveMediaItems();
-    });
-    $('playlist-update-media-down').addEventListener('click', () => {
-        const index = mediaItems.findIndex(item => item.active);
-        if (index >= 0 && index < mediaItems.length - 1) [mediaItems[index], mediaItems[index + 1]] = [mediaItems[index + 1], mediaItems[index]];
-        renderMediaRows();
-        saveMediaItems();
-    });
+
+        requestAnimationFrame(() => scrollMediaRowIntoView(targetIndex));
+    }
+
+    $('playlist-update-media-up').addEventListener('click', () => moveMediaItem(-1));
+    $('playlist-update-media-down').addEventListener('click', () => moveMediaItem(1));
+
     $('playlist-update-folder-select').addEventListener('click', async () => {
         const selected = await window.api.openDirectory();
         if (selected) {

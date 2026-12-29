@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.05.0';
+// version   = 'Ver3.07.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1845,10 +1845,58 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
             return { success: true, files: [] };
         }
 
+        const { execFile } = require('child_process');
+        const { promisify } = require('util');
+        const execFileAsync = promisify(execFile);
+
+        const isDotHiddenName = (name) => typeof name === 'string' && name.startsWith('.');
+
+        // システム一時ファイル（大文字小文字無視）
+        const systemTempFiles = new Set([
+            'thumbs.db',
+            'ehthumbs.db',
+            'ehthumbs_vista.db',
+            'desktop.ini',
+            '.ds_store',
+            'icon\r'
+        ]);
+        const isSystemTempFile = (name) => {
+            if (typeof name !== 'string') return false;
+            const lower = name.toLowerCase();
+            if (systemTempFiles.has(lower)) return true;
+            if (lower.startsWith('~$')) return true; // Office 一時ロックファイル
+            return false;
+        };
+
+        // Windows 向け：フォルダ（entry.isDirectory()）のみ attrib の H フラグをキャッシュ判定
+        const winHiddenDirCache = new Map();
+        const isWindowsHiddenDir = async (dirPath) => {
+            if (process.platform !== 'win32') return false;
+            const key = dirPath.toLowerCase();
+            if (winHiddenDirCache.has(key)) return winHiddenDirCache.get(key);
+
+            try {
+                const { stdout } = await execFileAsync('attrib', [dirPath], { windowsHide: true });
+                const attrPart = stdout.slice(0, 16).replace(dirPath, '');
+                const hidden = /(?:^|\s)H(?=\s|$)/.test(attrPart);
+                winHiddenDirCache.set(key, hidden);
+                return hidden;
+            } catch {
+                winHiddenDirCache.set(key, false);
+                return false;
+            }
+        };
+
         const results = [];
         const visitedDirs = new Set();
 
-        async function walkRecursive(currentDir) {
+        async function walkRecursive(currentDir, isRoot = false) {
+            if (!isRoot) {
+                const baseName = path.basename(currentDir);
+                if (isDotHiddenName(baseName)) return;
+                if (await isWindowsHiddenDir(currentDir)) return;
+            }
+
             let realDir;
             try {
                 realDir = await fs.realpath(currentDir);
@@ -1870,10 +1918,13 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
             }
 
             for (const entry of entries) {
+                if (isDotHiddenName(entry.name)) continue;
+
                 const fullPath = path.join(currentDir, entry.name);
                 if (entry.isDirectory()) {
-                    await walkRecursive(fullPath);
+                    await walkRecursive(fullPath, false);
                 } else if (entry.isFile()) {
+                    if (isSystemTempFile(entry.name)) continue;
                     const ext = path.extname(entry.name).replace(/^\./, '').toLowerCase();
                     if (extSet.has(ext)) {
                         results.push(fullPath);
@@ -1882,7 +1933,7 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
             }
         }
 
-        await walkRecursive(resolvedRoot);
+        await walkRecursive(resolvedRoot, true);
         return { success: true, files: results };
     } catch (error) {
         console.error('【エラー】メディアファイル再帰検索に失敗:', folderPath, error);
