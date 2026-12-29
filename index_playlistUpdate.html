@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.09.0';
+ version   = 'Ver3.10.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-update-template">
     <div class="playlist-update-header">
@@ -11,8 +11,12 @@
     </div>
     <div class="playlist-update-body">
         <div id="playlist-update-media-content">
+            <fieldset class="playlist-update-fieldset playlist-update-search-folder">
+                <legend>【プレイリストフォルダ】</legend>
+                <input id="playlist-update-root" type="text" readonly aria-label="プレイリストフォルダ">
+            </fieldset>
             <fieldset class="playlist-update-fieldset playlist-update-media-fieldset">
-                <legend>【メディア検索フォルダ】</legend>
+                <legend>【メディアフォルダ】</legend>
                 <div class="playlist-update-media-list">
                     <table>
                         <thead>
@@ -38,11 +42,6 @@
                     <button id="playlist-update-media-folder-select" type="button" title="フォルダ選択">📁</button>
                     <input id="playlist-update-media-extension" type="text" aria-label="拡張子" placeholder="拡張子">
                 </div>
-            </fieldset>
-
-            <fieldset class="playlist-update-fieldset playlist-update-search-folder">
-                <legend>【検索フォルダ】</legend>
-                <input id="playlist-update-root" type="text" readonly aria-label="検索フォルダ">
             </fieldset>
         </div>
 

@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.06.0';
+ * version   = 'Ver3.10.0';
  * --------------------------------------------------------------------- */
 /* 🔲プレイリスト編集ダイアログ🔲 */
 :root {
@@ -141,11 +141,21 @@
 }
 
 .playlist-edit-series-meta-row {
-    grid-template-columns: 4em 8em 7em;
+    grid-template-columns: 4.5em 8.5em 7.5em minmax(0, 1fr) 3em;
+    align-items: stretch;
 }
 
 .playlist-edit-title-meta-row {
-    grid-template-columns: 4em 8em 7em;
+    grid-template-columns: 4.5em 8.5em 7.5em minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.playlist-edit-series-meta-row > button {
+    min-height: 30px;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    box-sizing: border-box;
 }
 
 .playlist-edit-series-path-row input,
@@ -375,7 +385,8 @@
 
 .playlist-edit-title-list th,
 .playlist-edit-title-list td {
-    padding: 5px 8px;
+    padding: 2px 8px;          /* 元: 5px 8px */
+    line-height: 1.25;         /* 行間を詰める */
     border-bottom: 1px solid var(--border-color);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -395,6 +406,8 @@
     width: 4em;
     min-width: 4em;
     max-width: 4em;
+    padding-top: 1px;
+    padding-bottom: 1px;
     padding-left: 4px;
     padding-right: 4px;
     white-space: nowrap;
