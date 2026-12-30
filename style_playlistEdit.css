@@ -453,6 +453,10 @@
     color: inherit;
 }
 
+.playlist-edit-title-list input[type="checkbox"] {
+    color-scheme: light;
+}
+
 .playlist-edit-actions {
     display: flex;
     justify-content: flex-end;
