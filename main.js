@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.07.0';
+// version   = 'Ver3.11.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -2015,4 +2015,81 @@ ipcMain.handle('app:applyPlaylistUpdatePlans', async (event, plans) => {
     }
 
     return results;
+});
+
+// 複数ファイル選択ダイアログ
+ipcMain.handle('dialog:openFiles', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+        properties: ['openFile', 'multiSelections']
+    });
+    if (canceled || !Array.isArray(filePaths) || filePaths.length === 0) return [];
+    return filePaths;
+});
+
+// フォルダ内を再帰的に検索してファイル一覧を取得
+async function collectFilesRecursive(dirPath, results = []) {
+    let entries;
+    try {
+        entries = await fs.readdir(dirPath, { withFileTypes: true });
+    } catch {
+        return results;
+    }
+
+    for (const entry of entries) {
+        const name = entry.name || '';
+        if (!name || name.startsWith('.') || name.toLowerCase() === 'thumbs.db') continue;
+
+        const fullPath = path.join(dirPath, name);
+        if (entry.isDirectory()) {
+            await collectFilesRecursive(fullPath, results);
+        } else if (entry.isFile()) {
+            results.push(fullPath);
+        }
+    }
+    return results;
+}
+
+ipcMain.handle('app:collectMediaFiles', async (event, dirPath) => {
+    if (!dirPath || typeof dirPath !== 'string') return [];
+    const files = await collectFilesRecursive(dirPath, []);
+    files.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true, sensitivity: 'base' }));
+    return files;
+});
+
+// プレイリスト内容の上書き保存 IPC ハンドラー
+ipcMain.handle('app:writePlaylistEntries', async (event, payload) => {
+    try {
+        const rootDir = String(payload?.rootDir || '').trim();
+        const filePath = String(payload?.filePath || '').trim();
+        const entries = Array.isArray(payload?.entries) ? payload.entries : [];
+
+        if (!filePath) {
+            return { success: false, message: '保存先のプレイリストパスが指定されていません。' };
+        }
+
+        const resolvedRoot = rootDir ? path.resolve(rootDir) : '';
+        const resolvedTarget = path.resolve(filePath);
+        if (resolvedRoot) {
+            const rootPrefix = resolvedRoot.endsWith(path.sep)
+                ? resolvedRoot
+                : resolvedRoot + path.sep;
+            const targetLower = resolvedTarget.toLowerCase();
+            const rootLower = rootPrefix.toLowerCase();
+            if (targetLower !== resolvedRoot.toLowerCase() && !targetLower.startsWith(rootLower)) {
+                return { success: false, message: '許可されていない保存先パスです。' };
+            }
+        }
+
+        const normalizedLines = entries
+            .map(entry => String(entry ?? '').trim())
+            .filter(line => line.length > 0);
+
+        await fs.mkdir(path.dirname(resolvedTarget), { recursive: true });
+        await fs.writeFile(resolvedTarget, normalizedLines.join('\n'), 'utf-8');
+
+        return { success: true, filePath: resolvedTarget, count: normalizedLines.length };
+    } catch (error) {
+        console.error('【エラー】プレイリスト内容の上書き保存に失敗:', error);
+        return { success: false, message: error.message };
+    }
 });

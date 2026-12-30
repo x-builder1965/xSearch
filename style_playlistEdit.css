@@ -1,8 +1,8 @@
-/* -- style_playlistEdit.css --------------------------------------------------------
+/* -- style_playlistEdit.css -------------------------------------------
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.10.0';
+ * version   = 'Ver3.11.0';
  * --------------------------------------------------------------------- */
 /* 🔲プレイリスト編集ダイアログ🔲 */
 :root {
@@ -57,6 +57,10 @@
 }
 
 .playlist-edit-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     padding: 10px 14px;
     border-bottom: 1px solid var(--border-color);
     cursor: move;
@@ -66,6 +70,37 @@
 
 .playlist-edit-header.dragging {
     cursor: grabbing;
+}
+
+.playlist-edit-header-toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.playlist-edit-header-toggle:hover,
+.playlist-edit-header-toggle[aria-expanded="false"] {
+    background: var(--playlist-edit-list-hover-bg);
+    border-color: var(--accent-color);
+}
+
+.playlist-edit-collapsible-sections {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+}
+
+.playlist-edit-collapsible-sections.is-collapsed {
+    display: none;
 }
 
 .playlist-edit-body {
@@ -86,7 +121,7 @@
 .playlist-edit-row {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 4px; /* 縦並び用に少し詰める場合（8pxのままでも可） */
+    gap: 4px;
     align-items: stretch;
 }
 
@@ -288,6 +323,10 @@
     box-sizing: border-box;
 }
 
+.playlist-edit-actions button {
+    height: 36px;
+}
+
 .playlist-edit-box,
 .playlist-edit-box input,
 .playlist-edit-box button {
@@ -385,8 +424,8 @@
 
 .playlist-edit-title-list th,
 .playlist-edit-title-list td {
-    padding: 2px 8px;          /* 元: 5px 8px */
-    line-height: 1.25;         /* 行間を詰める */
+    padding: 2px 8px;
+    line-height: 1.25;
     border-bottom: 1px solid var(--border-color);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -492,4 +531,146 @@
 
 .playlist-edit-box input.playlist-edit-invalid {
     border-color: #e05252;
+}
+
+/* 🔲タイトルリスト高さリサイズハンドル🔲 */
+.playlist-edit-title-fieldset.is-height-customized {
+    flex: 0 0 auto;
+}
+
+.playlist-edit-title-resize-handle {
+    flex: 0 0 8px;
+    height: 8px;
+    margin-top: 4px;
+    border-radius: 4px;
+    cursor: ns-resize;
+    user-select: none;
+    touch-action: none;
+    position: relative;
+}
+
+.playlist-edit-title-resize-handle::after {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 3px;
+    margin: 2px auto 0;
+    border-radius: 2px;
+    background: var(--border-color);
+    opacity: 0.75;
+}
+
+.playlist-edit-title-resize-handle:hover::after,
+.playlist-edit-title-resize-handle.dragging::after {
+    background: var(--accent-color);
+    opacity: 1;
+}
+
+/* 🔲プレイリスト内容セクション🔲 */
+.playlist-edit-content-fieldset {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 140px;
+}
+
+.playlist-edit-content-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.playlist-edit-content-list table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.playlist-edit-content-list thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 3px 8px;
+    line-height: 1.875;
+    background: var(--playlist-edit-list-heading-bg);
+    color: var(--text-color);
+}
+
+.playlist-edit-content-list th,
+.playlist-edit-content-list td {
+    padding: 2px 8px;
+    line-height: 1.25;
+    border-bottom: 1px solid var(--border-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.playlist-edit-content-list td {
+    background: var(--playlist-edit-list-bg);
+}
+
+/* 3列目: 削除ボタン */
+.playlist-edit-content-list th:nth-child(2),
+.playlist-edit-content-list td:nth-child(2) {
+    width: 3.5em;
+    min-width: 3.5em;
+    max-width: 3.5em;
+    padding-left: 4px;
+    padding-right: 4px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* 2列目: メディアパス */
+.playlist-edit-content-list th:nth-child(1),
+.playlist-edit-content-list td:nth-child(1) {
+    width: auto;
+    white-space: nowrap;
+}
+
+.playlist-edit-content-list tr.active td,
+.playlist-edit-content-list tr.active:hover td {
+    background: var(--playlist-edit-list-selected-bg);
+    font-weight: bold;
+}
+
+.playlist-edit-content-list tr:hover td {
+    background: var(--playlist-edit-list-hover-bg);
+}
+
+.playlist-edit-content-list button[data-action="delete-item"] {
+    min-height: 24px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.playlist-edit-content-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.playlist-edit-content-actions-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.playlist-edit-content-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    cursor: pointer;
 }

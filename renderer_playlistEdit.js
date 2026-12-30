@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.09.0';
+// version   = 'Ver3.11.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -206,7 +206,7 @@ function setupPlaylistEditDropdown(input, options) {
             empty.textContent = '候補がありません';
             list.appendChild(empty);
         } else {
-            visibleOptions.forEach((value, index) => {
+            visibleOptions.forEach(value => {
                 const option = document.createElement('button');
                 option.type = 'button';
                 option.className = 'playlist-edit-combobox-option';
@@ -353,6 +353,7 @@ function setupPlaylistEditWindowControls(box) {
 
     const onPointerDown = event => {
         if (event.button !== 0) return;
+        if (event.target.closest('button')) return;
         const rect = box.getBoundingClientRect();
         box.style.position = 'absolute';
         box.style.left = `${rect.left}px`;
@@ -373,6 +374,424 @@ function setupPlaylistEditWindowControls(box) {
         onPointerUp();
         header.removeEventListener('pointerdown', onPointerDown);
         resizeObserver.disconnect();
+    };
+}
+
+function setupPlaylistEditCollapsibleToggle(box) {
+    const toggleBtn = box.querySelector('#playlist-edit-settings-toggle');
+    const collapsibleSections = box.querySelector('#playlist-edit-collapsible-sections');
+    if (!toggleBtn || !collapsibleSections) return () => {};
+
+    const storageKey = 'playlist_edit_sections_collapsed';
+
+    const applyCollapsed = isCollapsed => {
+        collapsibleSections.classList.toggle('is-collapsed', isCollapsed);
+        toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    };
+
+    const saveCollapsed = isCollapsed => {
+        try {
+            localStorage.setItem(storageKey, isCollapsed ? '1' : '0');
+        } catch (error) {
+            console.error('【エラー】表示切替状態の保存に失敗:', error);
+        }
+    };
+
+    try {
+        const saved = localStorage.getItem(storageKey);
+        applyCollapsed(saved === '1');
+    } catch (error) {
+        console.error('【エラー】表示切替状態の復元に失敗:', error);
+    }
+
+    const onPointerDown = event => {
+        event.stopPropagation();
+    };
+
+    const onClick = event => {
+        event.stopPropagation();
+        const isCollapsed = !collapsibleSections.classList.contains('is-collapsed');
+        applyCollapsed(isCollapsed);
+        saveCollapsed(isCollapsed);
+    };
+
+    toggleBtn.addEventListener('pointerdown', onPointerDown);
+    toggleBtn.addEventListener('click', onClick);
+
+    return () => {
+        toggleBtn.removeEventListener('pointerdown', onPointerDown);
+        toggleBtn.removeEventListener('click', onClick);
+    };
+}
+
+function setupPlaylistEditTitleListResizer(box) {
+    const fieldset = box.querySelector('.playlist-edit-title-fieldset');
+    if (!fieldset) return () => {};
+
+    const storageKey = 'playlist_edit_title_list_height';
+    const minHeight = 140;
+
+    const getMaxHeight = () => {
+        const body = box.querySelector('.playlist-edit-body');
+        const bodyHeight = body ? body.clientHeight : window.innerHeight * 0.5;
+        return Math.max(minHeight, bodyHeight - 160);
+    };
+
+    const applyHeight = height => {
+        const clamped = Math.min(Math.max(minHeight, Math.round(height)), getMaxHeight());
+        fieldset.classList.add('is-height-customized');
+        fieldset.style.height = `${clamped}px`;
+        fieldset.style.flexBasis = `${clamped}px`;
+        return clamped;
+    };
+
+    const saveHeight = height => {
+        try {
+            localStorage.setItem(storageKey, String(Math.round(height)));
+        } catch (error) {
+            console.error('【エラー】タイトルリスト高さの保存に失敗:', error);
+        }
+    };
+
+    try {
+        const savedValue = Number(localStorage.getItem(storageKey));
+        if (Number.isFinite(savedValue) && savedValue >= minHeight) {
+            requestAnimationFrame(() => applyHeight(savedValue));
+        }
+    } catch (error) {
+        console.error('【エラー】タイトルリスト高さの復元に失敗:', error);
+    }
+
+    const handle = document.createElement('div');
+    handle.className = 'playlist-edit-title-resize-handle';
+    handle.title = 'ドラッグしてタイトルリストの高さを変更';
+    handle.setAttribute('role', 'separator');
+    handle.setAttribute('aria-orientation', 'horizontal');
+    handle.setAttribute('aria-label', 'タイトルリスト高さ調整');
+    fieldset.appendChild(handle);
+
+    let dragState = null;
+
+    const onPointerMove = event => {
+        if (!dragState) return;
+        const nextHeight = dragState.startHeight + (event.clientY - dragState.startY);
+        dragState.currentHeight = applyHeight(nextHeight);
+    };
+
+    const onPointerUp = () => {
+        if (!dragState) return;
+        const finalHeight = dragState.currentHeight;
+        dragState = null;
+        handle.classList.remove('dragging');
+        document.removeEventListener('pointermove', onPointerMove);
+        document.removeEventListener('pointerup', onPointerUp);
+        document.removeEventListener('pointercancel', onPointerUp);
+        saveHeight(finalHeight);
+    };
+
+    const onPointerDown = event => {
+        if (event.button !== 0) return;
+        const rect = fieldset.getBoundingClientRect();
+        dragState = {
+            startY: event.clientY,
+            startHeight: rect.height,
+            currentHeight: rect.height
+        };
+        handle.classList.add('dragging');
+        document.addEventListener('pointermove', onPointerMove);
+        document.addEventListener('pointerup', onPointerUp);
+        document.addEventListener('pointercancel', onPointerUp);
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
+    handle.addEventListener('pointerdown', onPointerDown);
+
+    return () => {
+        onPointerUp();
+        handle.removeEventListener('pointerdown', onPointerDown);
+        handle.remove();
+    };
+}
+
+function setupPlaylistEditContentSection(box, helpers) {
+    const {
+        clearValidationError,
+        reportValidationError,
+        onContentChange
+    } = helpers;
+    const rowsBody = box.querySelector('#playlist-edit-content-rows');
+    const deleteAllHeaderCell = box.querySelector('.playlist-edit-content-list thead th:last-child');
+    const selectAllCheckbox = box.querySelector('#playlist-edit-content-all');
+    const addFolderBtn = box.querySelector('#playlist-edit-add-folder');
+    const addFilesBtn = box.querySelector('#playlist-edit-add-files');
+    const sortBtn = box.querySelector('#playlist-edit-sort-content');
+
+    let entries = [];
+    let sortAsc = true;
+    let currentPlaylistPath = '';
+    let loadSeq = 0;
+    let currentLoadPromise = Promise.resolve();
+    const entriesCache = new Map();
+
+    const normalizeMediaPath = value => String(value || '').replace(/[\/]+/g, '\\').trim();
+    const normalizeCacheKey = value => normalizeMediaPath(value).toLowerCase();
+
+    const cloneEntries = list => (list || []).map(entry => ({
+        path: normalizeMediaPath(entry.path),
+        selected: Boolean(entry.selected)
+    }));
+
+    const saveCurrentToCache = () => {
+        const key = normalizeCacheKey(currentPlaylistPath);
+        if (!key) return;
+        entriesCache.set(key, cloneEntries(entries));
+    };
+
+    const extractEntriesFromResult = result => {
+        if (Array.isArray(result)) return result;
+        if (result && Array.isArray(result.entries)) return result.entries;
+        if (result && Array.isArray(result.items)) return result.items;
+        return [];
+    };
+
+    const updateSelectAllState = () => {
+        if (!selectAllCheckbox) return;
+        const checkedCount = entries.filter(entry => entry.selected).length;
+        selectAllCheckbox.checked = entries.length > 0 && checkedCount === entries.length;
+        selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < entries.length;
+    };
+
+    const notifyContentDeleted = () => {
+        if (typeof onContentChange === 'function') {
+            onContentChange({
+                playlistPath: currentPlaylistPath,
+                remainingCount: entries.length,
+                isEmpty: entries.length === 0
+            });
+        }
+    };
+
+    const render = () => {
+        if (!rowsBody) return;
+        rowsBody.replaceChildren();
+
+        entries.forEach((entry, index) => {
+            const tr = document.createElement('tr');
+            tr.dataset.index = String(index);
+            tr.innerHTML =
+                '<td class="playlist-edit-content-path"></td>' +
+                '<td><button type="button" data-action="delete-item" title="削除" aria-label="削除">🗑️</button></td>';
+
+            const pathCell = tr.querySelector('.playlist-edit-content-path');
+            const deleteBtn = tr.querySelector('button[data-action="delete-item"]');
+
+            pathCell.textContent = entry.path;
+            pathCell.title = entry.path;
+
+            deleteBtn.addEventListener('click', event => {
+                event.stopPropagation();
+                entries.splice(index, 1);
+                saveCurrentToCache();
+                clearValidationError('content');
+                render();
+                notifyContentDeleted();
+            });
+
+            rowsBody.appendChild(tr);
+        });
+
+        updateSelectAllState();
+    };
+
+    const appendPaths = paths => {
+        const existing = new Set(entries.map(entry => entry.path.toLowerCase()));
+        let added = 0;
+        for (const raw of paths || []) {
+            const normalized = normalizeMediaPath(raw);
+            if (!normalized) continue;
+            const key = normalized.toLowerCase();
+            if (existing.has(key)) continue;
+            existing.add(key);
+            entries.push({ path: normalized, selected: false });
+            added++;
+        }
+        if (added > 0) {
+            saveCurrentToCache();
+            clearValidationError('content');
+            render();
+            notifyContentDeleted();
+        }
+        return added;
+    };
+
+    const runLoad = async (playlistPath, fallbackEntries = [], options = {}) => {
+        const { forceReload = false } = options;
+        const seq = ++loadSeq;
+        currentPlaylistPath = normalizeMediaPath(playlistPath);
+        clearValidationError('content');
+
+        if (!currentPlaylistPath) {
+            entries = [];
+            render();
+            return;
+        }
+
+        const cacheKey = normalizeCacheKey(currentPlaylistPath);
+        if (!forceReload && entriesCache.has(cacheKey)) {
+            entries = cloneEntries(entriesCache.get(cacheKey));
+            render();
+            return;
+        }
+
+        try {
+            const rawResult = typeof window.api?.readPlaylistEntries === 'function'
+                ? await window.api.readPlaylistEntries({
+                    rootDir: appState.selectedDir,
+                    playlistPath: currentPlaylistPath
+                })
+                : fallbackEntries;
+            if (seq !== loadSeq) return;
+
+            const seen = new Set();
+            entries = extractEntriesFromResult(rawResult)
+                .map(normalizeMediaPath)
+                .filter(path => {
+                    if (!path) return false;
+                    const key = path.toLowerCase();
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                })
+                .map(path => ({ path, selected: false }));
+            entriesCache.set(cacheKey, cloneEntries(entries));
+        } catch (error) {
+            if (seq !== loadSeq) return;
+            console.error('【エラー】プレイリスト内容の読み込みに失敗:', error);
+            entries = [];
+            reportValidationError('content', error?.message || 'プレイリスト内容の読み込みに失敗しました。');
+        }
+        render();
+    };
+
+    const loadForPlaylist = (playlistPath, fallbackEntries = [], options = {}) => {
+        const task = runLoad(playlistPath, fallbackEntries, options);
+        currentLoadPromise = task.catch(() => {});
+        return task;
+    };
+
+    const onDeleteAll = event => {
+        event.stopPropagation();
+        if (!entries.length) return;
+        entries = [];
+        saveCurrentToCache();
+        clearValidationError('content');
+        render();
+        notifyContentDeleted();
+    };
+
+    const onSelectAllChange = () => {
+        const checked = Boolean(selectAllCheckbox?.checked);
+        entries.forEach(entry => {
+            entry.selected = checked;
+        });
+        saveCurrentToCache();
+        render();
+    };
+
+    const onAddFolder = async () => {
+        if (!currentPlaylistPath) return;
+        const selectedDir = await window.api?.openDirectory?.();
+        if (!selectedDir) return;
+        const collected = typeof window.api?.collectMediaFiles === 'function'
+            ? await window.api.collectMediaFiles(selectedDir)
+            : [];
+        if (Array.isArray(collected) && collected.length > 0) {
+            appendPaths(collected);
+        }
+    };
+
+    const onAddFiles = async () => {
+        if (!currentPlaylistPath) return;
+        const picker = typeof window.api?.openFiles === 'function'
+            ? window.api.openFiles
+            : window.api?.openMediaFiles;
+        if (typeof picker !== 'function') return;
+        const selectedFiles = await picker();
+        if (Array.isArray(selectedFiles) && selectedFiles.length > 0) {
+            appendPaths(selectedFiles);
+        }
+    };
+
+    const onSort = () => {
+        entries.sort((a, b) => {
+            const cmp = a.path.localeCompare(b.path, 'ja', { numeric: true, sensitivity: 'base' });
+            return sortAsc ? cmp : -cmp;
+        });
+        sortAsc = !sortAsc;
+        saveCurrentToCache();
+        render();
+    };
+
+    if (deleteAllHeaderCell) {
+        deleteAllHeaderCell.style.cursor = 'pointer';
+        deleteAllHeaderCell.title = 'プレイリスト内容をすべて削除';
+        deleteAllHeaderCell.addEventListener('click', onDeleteAll);
+    }
+    selectAllCheckbox?.addEventListener('change', onSelectAllChange);
+    addFolderBtn?.addEventListener('click', onAddFolder);
+    addFilesBtn?.addEventListener('click', onAddFiles);
+    sortBtn?.addEventListener('click', onSort);
+
+    return {
+        loadForPlaylist,
+        waitForLoad: () => currentLoadPromise,
+        hasCachedEntries: playlistPath => {
+            const targetKey = playlistPath
+                ? normalizeCacheKey(playlistPath)
+                : normalizeCacheKey(currentPlaylistPath);
+            return Boolean(targetKey && entriesCache.has(targetKey));
+        },
+        getEntries: playlistPath => {
+            const targetKey = playlistPath
+                ? normalizeCacheKey(playlistPath)
+                : normalizeCacheKey(currentPlaylistPath);
+            if (entriesCache.has(targetKey)) {
+                return entriesCache.get(targetKey).map(entry => entry.path);
+            }
+            return entries.map(entry => entry.path);
+        },
+        remapCacheKey: (oldPath, newPath) => {
+            const oldKey = normalizeCacheKey(oldPath);
+            const newKey = normalizeCacheKey(newPath);
+            if (!oldKey || !newKey || oldKey === newKey) return;
+            if (!entriesCache.has(oldKey)) return;
+            const cached = cloneEntries(entriesCache.get(oldKey));
+            entriesCache.delete(oldKey);
+            entriesCache.set(newKey, cached);
+            if (normalizeCacheKey(currentPlaylistPath) === oldKey) {
+                currentPlaylistPath = normalizeMediaPath(newPath);
+            }
+        },
+        resetCache: playlistPath => {
+            const targetKey = playlistPath
+                ? normalizeCacheKey(playlistPath)
+                : normalizeCacheKey(currentPlaylistPath);
+            if (targetKey) entriesCache.delete(targetKey);
+        },
+        clearCache: () => {
+            entriesCache.clear();
+        },
+        destroy: () => {
+            loadSeq++;
+            currentLoadPromise = Promise.resolve();
+            entriesCache.clear();
+            deleteAllHeaderCell?.removeEventListener('click', onDeleteAll);
+            selectAllCheckbox?.removeEventListener('change', onSelectAllChange);
+            addFolderBtn?.removeEventListener('click', onAddFolder);
+            addFilesBtn?.removeEventListener('click', onAddFiles);
+            sortBtn?.removeEventListener('click', onSort);
+        }
     };
 }
 
@@ -440,6 +859,8 @@ function openPlaylistEditDialog() {
     overlay.appendChild(box);
     document.body.appendChild(overlay);
     const cleanupWindowControls = setupPlaylistEditWindowControls(box);
+    const cleanupTitleListResizer = setupPlaylistEditTitleListResizer(box);
+    const cleanupCollapsibleToggle = setupPlaylistEditCollapsibleToggle(box);
 
     const $ = id => box.querySelector(id);
     $('#playlist-edit-root').value = appState.selectedDir;
@@ -485,6 +906,37 @@ function openPlaylistEditDialog() {
         else clearValidationError(input.id);
         return message;
     }
+
+    const contentSection = setupPlaylistEditContentSection(box, {
+        clearValidationError,
+        reportValidationError,
+        onContentChange: ({ isEmpty }) => {
+            if (!activeTitleRow) return;
+            const rowIndex = titleRows.indexOf(activeTitleRow);
+            if (rowIndex < 0) return;
+
+            clearValidationError('selection');
+            activeTitleRow.changeManuallySet = true;
+            if (isEmpty) {
+                activeTitleRow.changeChecked = false;
+                activeTitleRow.deleteChecked = true;
+            } else {
+                activeTitleRow.changeChecked = true;
+                activeTitleRow.deleteChecked = false;
+            }
+
+            const titleRow = titleRowsBody.querySelector(`tr[data-index="${rowIndex}"]`);
+            if (titleRow) {
+                const changeCheckbox = titleRow.querySelector('input[data-operation="change"]');
+                const deleteCheckbox = titleRow.querySelector('input[data-operation="delete"]');
+                if (changeCheckbox) changeCheckbox.checked = activeTitleRow.changeChecked;
+                if (deleteCheckbox) deleteCheckbox.checked = activeTitleRow.deleteChecked;
+            }
+
+            updateAllTitleOperationCheckboxes();
+            validateRelatedChecks();
+        }
+    });
 
     categoryInput.value = initialCategory;
     folderInput.value = getOptionalPlaylistEditValue(initialFolder);
@@ -613,7 +1065,7 @@ function openPlaylistEditDialog() {
         newPathInput.value = getTitleTargetPath(activeTitleRow);
     }
 
-    function setActiveTitleRow(row) {
+    function setActiveTitleRow(row, options = {}) {
         if (activeTitleRow && activeTitleRow !== row) {
             for (const fieldId of [
                 'playlist-edit-title-kana',
@@ -634,6 +1086,7 @@ function openPlaylistEditDialog() {
             input.classList.toggle('playlist-edit-selected', Boolean(input.value.trim()));
         });
         updateActiveTitlePreview();
+        void contentSection.loadForPlaylist(row.oldPath, row.item?.entries, options);
     }
 
     function updateAllTitlePreviews() {
@@ -775,9 +1228,12 @@ function openPlaylistEditDialog() {
                 };
                 row.changeChecked = false;
                 row.changeManuallySet = false;
+                row.deleteChecked = false;
                 changeCheckbox.checked = false;
+                deleteCheckbox.checked = false;
+                contentSection.resetCache(row.oldPath);
                 updateAllTitleOperationCheckboxes();
-                setActiveTitleRow(row);
+                setActiveTitleRow(row, { forceReload: activeTitleRow === row });
                 updateAllTitlePreviews();
                 validateRelatedChecks();
             });
@@ -795,6 +1251,7 @@ function openPlaylistEditDialog() {
         resetAllTitleRowsTarget.title = 'タイトルリストの変更をすべて取り消す';
         resetAllTitleRowsTarget.addEventListener('click', () => {
             clearValidationError('selection');
+            contentSection.clearCache();
             titleRows.forEach((row, index) => {
                 for (const fieldId of [
                     'playlist-edit-title-kana',
@@ -812,12 +1269,14 @@ function openPlaylistEditDialog() {
                 };
                 row.changeChecked = false;
                 row.changeManuallySet = false;
-                const changeCheckbox = titleRowsBody.querySelector(
-                    `input[data-index="${index}"][data-operation="change"]`
-                );
+                row.deleteChecked = false;
+                const titleRow = titleRowsBody.querySelector(`tr[data-index="${index}"]`);
+                const changeCheckbox = titleRow?.querySelector('input[data-operation="change"]');
+                const deleteCheckbox = titleRow?.querySelector('input[data-operation="delete"]');
                 if (changeCheckbox) changeCheckbox.checked = false;
+                if (deleteCheckbox) deleteCheckbox.checked = false;
             });
-            if (activeTitleRow) setActiveTitleRow(activeTitleRow);
+            if (activeTitleRow) setActiveTitleRow(activeTitleRow, { forceReload: true });
             updateAllTitlePreviews();
             validateRelatedChecks();
         });
@@ -826,6 +1285,8 @@ function openPlaylistEditDialog() {
         setActiveTitleRow(titleRows[0]);
         titleRowsBody.querySelector('tr')?.classList.add('active');
         updateAllTitlePreviews();
+    } else {
+        void contentSection.loadForPlaylist('', []);
     }
 
     [categoryInput, folderInput, seriesKanaInput, seriesPeriodInput, seriesRatingInput, seriesNameInput]
@@ -888,10 +1349,38 @@ function openPlaylistEditDialog() {
         updateActiveTitlePreview();
     });
 
+    let isClosed = false;
     function closeDialog() {
-        dropdownCleanups.forEach(cleanup => cleanup());
-        cleanupWindowControls();
-        if (document.body.contains(overlay)) document.body.removeChild(overlay);
+        if (isClosed) return;
+        isClosed = true;
+        try {
+            contentSection.destroy();
+        } catch (error) {
+            console.error('【エラー】プレイリスト内容セクションの破棄に失敗:', error);
+        }
+        dropdownCleanups.forEach(cleanup => {
+            try {
+                cleanup();
+            } catch (error) {
+                console.error('【エラー】コンボボックスの破棄に失敗:', error);
+            }
+        });
+        try {
+            cleanupTitleListResizer();
+        } catch (error) {
+            console.error('【エラー】タイトルリスト高さ調整の破棄に失敗:', error);
+        }
+        try {
+            cleanupCollapsibleToggle();
+        } catch (error) {
+            console.error('【エラー】表示切替ボタンの破棄に失敗:', error);
+        }
+        try {
+            cleanupWindowControls();
+        } catch (error) {
+            console.error('【エラー】ウィンドウ制御の破棄に失敗:', error);
+        }
+        if (overlay.isConnected) overlay.remove();
     }
     $('#playlist-edit-cancel').addEventListener('click', closeDialog);
     overlay.addEventListener('click', event => {
@@ -906,6 +1395,17 @@ function openPlaylistEditDialog() {
         const period = seriesPeriodInput.value.trim();
         const rating = seriesRatingInput.value.trim();
         const seriesName = seriesNameInput.value.trim();
+
+        const toPathKey = (value) => normalizeWindowsDisplayPath(value).toLowerCase();
+
+        const resolvePlaylistStatus = (current, entryMeta) => {
+            if (!entryMeta) return current.playlistStatus || 'BLANK';
+            if (entryMeta.count <= 0) return 'BLANK';
+            if (current.playlistStatus === 'NG' || current.playlistStatus === 'OVERLAP') {
+                return current.playlistStatus;
+            }
+            return 'OK';
+        };
 
         clearValidationError('operation');
         clearValidationError('selection');
@@ -954,6 +1454,10 @@ function openPlaylistEditDialog() {
         setEditBusyCursor(true);
 
         try {
+            if (typeof contentSection?.waitForLoad === 'function') {
+                await contentSection.waitForLoad();
+            }
+
             let deleteResult = null;
             if (deleteRows.length) {
                 try {
@@ -972,6 +1476,12 @@ function openPlaylistEditDialog() {
                     return;
                 }
             }
+
+            const targetSeries = getSeriesTargetFolder();
+            const changedPaths = new Map();
+            const writtenPaths = new Set();
+            const writtenEntryMeta = new Map();
+            const completedWriteKeys = new Set();
 
             if (changeRows.length) {
                 const operations = changeRows.map(row => ({
@@ -994,66 +1504,156 @@ function openPlaylistEditDialog() {
                     reportValidationError('operation', editResult.message || 'プレイリストの変更に失敗しました。');
                     return;
                 }
+
+                for (const row of changeRows) {
+                    const oldKey = toPathKey(row.oldPath);
+                    const newPath = getTitleTargetPath(row);
+                    const newKey = toPathKey(newPath);
+                    changedPaths.set(oldKey, newPath);
+
+                    const hasCache = typeof contentSection?.hasCachedEntries === 'function'
+                        ? contentSection.hasCachedEntries(row.oldPath)
+                        : false;
+
+                    if (hasCache && typeof window.api?.writePlaylistEntries === 'function') {
+                        const entriesToWrite = contentSection.getEntries(row.oldPath);
+                        let writeResult;
+                        try {
+                            writeResult = await window.api.writePlaylistEntries({
+                                rootDir: appState.selectedDir,
+                                filePath: newPath,
+                                entries: entriesToWrite
+                            });
+                        } catch (error) {
+                            if (typeof hideToast === 'function') hideToast();
+                            const partialNote = completedWriteKeys.size
+                                ? `（${completedWriteKeys.size}件は保存済み）`
+                                : '';
+                            reportValidationError(
+                                'operation',
+                                `${error?.message || 'プレイリスト内容の保存に失敗しました'}: ${newPath}${partialNote}`
+                            );
+                            return;
+                        }
+                        if (!writeResult?.success) {
+                            if (typeof hideToast === 'function') hideToast();
+                            const partialNote = completedWriteKeys.size
+                                ? `（${completedWriteKeys.size}件は保存済み）`
+                                : '';
+                            reportValidationError(
+                                'operation',
+                                `${writeResult?.message || 'プレイリスト内容の保存に失敗しました'}: ${newPath}${partialNote}`
+                            );
+                            return;
+                        }
+
+                        const savedCount = Number.isFinite(Number(writeResult.count))
+                            ? Number(writeResult.count)
+                            : entriesToWrite.length;
+                        const savedAtMs = Date.now();
+                        const savedAtIso = new Date(savedAtMs).toISOString();
+                        const meta = {
+                            count: savedCount,
+                            updatedAt: savedAtIso,
+                            modifiedAt: savedAtMs
+                        };
+                        if (oldKey) {
+                            writtenPaths.add(oldKey);
+                            writtenEntryMeta.set(oldKey, meta);
+                            completedWriteKeys.add(oldKey);
+                        }
+                        if (newKey) {
+                            writtenPaths.add(newKey);
+                            writtenEntryMeta.set(newKey, meta);
+                            completedWriteKeys.add(newKey);
+                        }
+                    }
+                }
             }
 
             const deletedPaths = (deleteResult?.deleted && deleteResult.deleted.length)
                 ? deleteResult.deleted
                 : deleteRows.map(row => row.oldPath);
-            const deletedSet = new Set(deletedPaths.map(value => String(value || '').toLowerCase()));
+            const deletedSet = new Set(
+                deletedPaths.map(value => toPathKey(value)).filter(Boolean)
+            );
             appState.rawItems = appState.rawItems.filter(current =>
-                !deletedSet.has((current.playlistPath || current.filePath || '').toLowerCase())
+                !deletedSet.has(toPathKey(current.playlistPath || current.filePath))
             );
             appState.items = appState.items.filter(current =>
-                !deletedSet.has((current.playlistPath || current.filePath || '').toLowerCase())
+                !deletedSet.has(toPathKey(current.playlistPath || current.filePath))
             );
-            const targetSeries = getSeriesTargetFolder();
-            const changedPaths = new Map();
+
             for (const row of changeRows) {
-                const newPath = getTitleTargetPath(row);
-                changedPaths.set(row.oldPath.toLowerCase(), newPath);
+                const oldKey = toPathKey(row.oldPath);
+                const newPath = changedPaths.get(oldKey) || getTitleTargetPath(row);
+                const newKey = toPathKey(newPath);
                 const newFolderPath = newPath.replace(/[\\/][^\\/]+$/, '');
+                const entryMeta = writtenEntryMeta.get(oldKey)
+                    || writtenEntryMeta.get(newKey)
+                    || null;
+
                 for (const list of [appState.rawItems, appState.items]) {
-                    const current = list.find(candidate =>
-                        (candidate.playlistPath || candidate.filePath) === row.oldPath
+                    const targets = list.filter(candidate =>
+                        toPathKey(candidate.playlistPath || candidate.filePath) === oldKey
                     );
-                    if (!current) continue;
-                    current.category = targetSeries.category;
-                    current.folderName = targetSeries.folder || '-';
-                    current.folderPath = newFolderPath;
-                    current.filePath = newPath;
-                    current.playlistPath = newPath;
-                    current.seriesKana = kana || '-';
-                    current.seriesPeriod = period || '-';
-                    current.seriesRating = rating || '-';
-                    current.seriesName = seriesName || '-';
-                    current.titleKana = row.target.kana;
-                    current.titleDate = row.target.date;
-                    current.titleRating = row.target.rating;
-                    current.titleName = row.target.name;
-                    current.id = `${newFolderPath}__${newPath}`;
-                    current.isUpdated = true;
+                    for (const current of targets) {
+                        current.category = targetSeries.category;
+                        current.folderName = targetSeries.folder || '-';
+                        current.folderPath = newFolderPath;
+                        current.filePath = newPath;
+                        current.playlistPath = newPath;
+                        current.seriesKana = kana || '-';
+                        current.seriesPeriod = period || '-';
+                        current.seriesRating = rating || '-';
+                        current.seriesName = seriesName || '-';
+                        current.titleKana = row.target.kana;
+                        current.titleDate = row.target.date;
+                        current.titleRating = row.target.rating;
+                        current.titleName = row.target.name;
+                        current.id = `${newFolderPath}__${newPath}`;
+                        current.isUpdated = true;
+
+                        if (entryMeta) {
+                            current.episodeCount = entryMeta.count;
+                            current.playlistStatus = resolvePlaylistStatus(current, entryMeta);
+                            current.updatedAt = entryMeta.updatedAt;
+                            current.modifiedAt = entryMeta.modifiedAt;
+                        }
+                    }
                 }
             }
-            const selectedPath = (appState.selectedPlaylistPath || '').toLowerCase();
-            if (deletedSet.has(selectedPath)) {
+
+            const selectedKey = toPathKey(appState.selectedPlaylistPath);
+            if (deletedSet.has(selectedKey)) {
                 appState.selectedPlaylistPath = '';
-            } else if (changedPaths.has(selectedPath)) {
-                appState.selectedPlaylistPath = changedPaths.get(selectedPath);
+            } else if (changedPaths.has(selectedKey)) {
+                appState.selectedPlaylistPath = changedPaths.get(selectedKey);
             }
             saveToLocalStorage();
-            applyFilter(false);
+            await applyFilter(false);
+            if (typeof updateDashboard === 'function') updateDashboard();
 
-            // ダイアログ画面へ確定結果を反映
             for (const row of changeRows) {
-                const newPath = changedPaths.get(row.oldPath.toLowerCase()) || getTitleTargetPath(row);
+                const previousPath = row.oldPath;
+                const previousKey = toPathKey(previousPath);
+                const newPath = changedPaths.get(previousKey) || getTitleTargetPath(row);
+                const newKey = toPathKey(newPath);
                 row.oldPath = newPath;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
                 row.deleteChecked = false;
+
+                if (writtenPaths.has(previousKey) || writtenPaths.has(newKey)) {
+                    contentSection.resetCache?.(previousPath);
+                    contentSection.resetCache?.(newPath);
+                }
             }
             if (deletedSet.size > 0) {
                 for (let i = titleRows.length - 1; i >= 0; i--) {
-                    if (deletedSet.has((titleRows[i].oldPath || '').toLowerCase())) {
+                    const deletedPath = titleRows[i].oldPath || '';
+                    if (deletedSet.has(toPathKey(deletedPath))) {
+                        contentSection.resetCache?.(deletedPath);
                         titleRows.splice(i, 1);
                     }
                 }
@@ -1076,7 +1676,8 @@ function openPlaylistEditDialog() {
             });
 
             if (nextActiveRow) {
-                setActiveTitleRow(nextActiveRow);
+                const shouldForceReload = writtenPaths.has(toPathKey(nextActiveRow.oldPath));
+                setActiveTitleRow(nextActiveRow, { forceReload: shouldForceReload });
             } else {
                 activeTitleRow = null;
                 titleKanaInput.value = '';
@@ -1085,6 +1686,7 @@ function openPlaylistEditDialog() {
                 titleNameInput.value = '';
                 oldPathInput.value = '';
                 newPathInput.value = '';
+                void contentSection.loadForPlaylist('', []);
             }
 
             validationErrors.clear();
@@ -1093,7 +1695,6 @@ function openPlaylistEditDialog() {
             updateAllTitlePreviews();
             validateRelatedChecks();
 
-            // closeDialog();
             const messages = [];
             if (changeRows.length) messages.push(`${changeRows.length}件を変更`);
             if (deleteRows.length) messages.push(`${deleteRows.length}件をゴミ箱へ移動`);

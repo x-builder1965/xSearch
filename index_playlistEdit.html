@@ -2,58 +2,64 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.10.0';
+ version   = 'Ver3.11.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-edit-template">
-    <div class="playlist-edit-header"><strong>プレイリスト編集</strong></div>
+    <div class="playlist-edit-header">
+        <strong>プレイリスト編集</strong>
+        <button id="playlist-edit-settings-toggle" class="playlist-edit-header-toggle" type="button" title="プレイリストフォルダ〜タイトルリストの表示切替" aria-label="プレイリストフォルダ〜タイトルリストの表示切替" aria-expanded="true">⚙️</button>
+    </div>
     <div class="playlist-edit-body">
-        <div class="playlist-edit-row">
-            <label>【プレイリストフォルダ】</label>
-            <input id="playlist-edit-root" type="text" readonly aria-label="プレイリストフォルダ">
+        <div id="playlist-edit-collapsible-sections" class="playlist-edit-collapsible-sections">
+            <div class="playlist-edit-row">
+                <label>【プレイリストフォルダ】</label>
+                <input id="playlist-edit-root" type="text" readonly aria-label="プレイリストフォルダ">
+            </div>
+            <fieldset class="playlist-edit-fieldset">
+                <legend>【シリーズ編集】</legend>
+                <div class="playlist-edit-grid">
+                    <div class="playlist-edit-series-path-row">
+                        <input id="playlist-edit-category" type="text" aria-label="分類" placeholder="分類">
+                        <input id="playlist-edit-folder" type="text" aria-label="フォルダ" placeholder="フォルダ">
+                        <button id="playlist-edit-folder-select" type="button" title="フォルダ選択">📁</button>
+                    </div>
+                    <div class="playlist-edit-series-meta-row">
+                        <input id="playlist-edit-series-kana" type="text" aria-label="50音" placeholder="50音">
+                        <input id="playlist-edit-series-period" type="text" aria-label="放映期間" placeholder="放映期間">
+                        <input id="playlist-edit-series-rating" type="text" aria-label="評価" placeholder="評価">
+                        <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
+                        <button id="playlist-edit-series-reset" type="button" title="シリーズ編集を取り消す">↩️</button>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="playlist-edit-fieldset playlist-edit-title-fieldset">
+                <legend>【タイトルリスト】</legend>
+                <div class="playlist-edit-title-list">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>変更<br><input id="playlist-edit-change-all" type="checkbox" title="変更を全選択/全解除" aria-label="変更を全選択/全解除"></th>
+                                <th>削除<br><input id="playlist-edit-delete-all" type="checkbox" title="削除を全選択/全解除" aria-label="削除を全選択/全解除"></th>
+                                <th>プレイリストファイル</th>
+                                <th>取消<br>↩️</th>
+                            </tr>
+                        </thead>
+                        <tbody id="playlist-edit-title-rows"></tbody>
+                    </table>
+                </div>
+            </fieldset>
+
+            <fieldset class="playlist-edit-fieldset">
+                <div class="playlist-edit-grid">
+                    <div class="playlist-edit-title-meta-row">
+                        <input id="playlist-edit-title-kana" type="text" aria-label="50音" placeholder="50音">
+                        <input id="playlist-edit-title-date" type="text" aria-label="放映年月" placeholder="放映年月">
+                        <input id="playlist-edit-title-rating" type="text" aria-label="評価" placeholder="評価">
+                        <input id="playlist-edit-title-name" type="text" required aria-label="タイトル" placeholder="タイトル">
+                    </div>
+                </div>
+            </fieldset>
         </div>
-        <fieldset class="playlist-edit-fieldset">
-            <legend>【シリーズ編集】</legend>
-            <div class="playlist-edit-grid">
-                <div class="playlist-edit-series-path-row">
-                    <input id="playlist-edit-category" type="text" aria-label="分類" placeholder="分類">
-                    <input id="playlist-edit-folder" type="text" aria-label="フォルダ" placeholder="フォルダ">
-                    <button id="playlist-edit-folder-select" type="button" title="フォルダ選択">📁</button>
-                </div>
-                <div class="playlist-edit-series-meta-row">
-                    <input id="playlist-edit-series-kana" type="text" aria-label="50音" placeholder="50音">
-                    <input id="playlist-edit-series-period" type="text" aria-label="放映期間" placeholder="放映期間">
-                    <input id="playlist-edit-series-rating" type="text" aria-label="評価" placeholder="評価">
-                    <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
-                    <button id="playlist-edit-series-reset" type="button" title="シリーズ編集を取り消す">↩️</button>
-                </div>
-            </div>
-        </fieldset>
-        <fieldset class="playlist-edit-fieldset playlist-edit-title-fieldset">
-            <legend>【タイトルリスト】</legend>
-            <div class="playlist-edit-title-list">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>変更<br><input id="playlist-edit-change-all" type="checkbox" title="変更を全選択/全解除" aria-label="変更を全選択/全解除"></th>
-                            <th>削除<br><input id="playlist-edit-delete-all" type="checkbox" title="削除を全選択/全解除" aria-label="削除を全選択/全解除"></th>
-                            <th>プレイリストファイル</th>
-                            <th>取消<br>↩️</th>
-                        </tr>
-                    </thead>
-                    <tbody id="playlist-edit-title-rows"></tbody>
-                </table>
-            </div>
-        </fieldset>
-        <fieldset class="playlist-edit-fieldset">
-            <div class="playlist-edit-grid">
-                <div class="playlist-edit-title-meta-row">
-                    <input id="playlist-edit-title-kana" type="text" aria-label="50音" placeholder="50音">
-                    <input id="playlist-edit-title-date" type="text" aria-label="放映年月" placeholder="放映年月">
-                    <input id="playlist-edit-title-rating" type="text" aria-label="評価" placeholder="評価">
-                    <input id="playlist-edit-title-name" type="text" required aria-label="タイトル" placeholder="タイトル">
-                </div>
-            </div>
-        </fieldset>
         <fieldset class="playlist-edit-fieldset">
             <legend>【パス確認】</legend>
             <div class="playlist-edit-path-grid">
@@ -63,6 +69,28 @@
                 <label for="playlist-edit-new-path">変更後：
                     <input id="playlist-edit-new-path" type="text" readonly aria-label="変更後パス">
                 </label>
+            </div>
+        </fieldset>
+
+        <fieldset class="playlist-edit-fieldset playlist-edit-content-fieldset">
+            <legend>【プレイリスト内容】</legend>
+            <div class="playlist-edit-content-list">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>メディアパス</th>
+                            <th>🗑️</th>
+                        </tr>
+                    </thead>
+                    <tbody id="playlist-edit-content-rows"></tbody>
+                </table>
+            </div>
+            <div class="playlist-edit-content-actions">
+                <div class="playlist-edit-content-actions-left">
+                    <button id="playlist-edit-add-folder" type="button">📁 フォルダ追加</button>
+                    <button id="playlist-edit-add-files" type="button">🗒️ ファイル追加</button>
+                </div>
+                <button id="playlist-edit-sort-content" type="button">↕️ 並替</button>
             </div>
         </fieldset>
     </div>
