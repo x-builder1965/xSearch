@@ -280,7 +280,7 @@ button.secondary {
     font-size: clamp(0.95rem, 0.9vw, 1.25rem);
 }
 #play-btn,
-#playlist-update-btn,
+#playlist-edit-btn,
 #player-config-btn {
     margin-right: 10px;
 }
