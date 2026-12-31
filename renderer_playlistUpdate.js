@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.13.0';
+// version   = 'Ver3.15.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -1851,7 +1851,7 @@ function openPlaylistUpdateDialog() {
         }
     };
 
-    $('playlist-update-compare').addEventListener('click', async () => {
+$('playlist-update-compare').addEventListener('click', async () => {
         const compareBtn = $('playlist-update-compare');
         const statusEl = $('playlist-update-status-message');
         compareBtn.disabled = true;
@@ -1879,7 +1879,7 @@ function openPlaylistUpdateDialog() {
                     if (typeof showToast === 'function') {
                         showToast('メディア検索フォルダが選択されていません。', 'warning', 3000);
                     }
-                    statusEl.textContent = 'メディア検索フォルダが選択されていません。';
+                    if (statusEl) statusEl.textContent = 'メディア検索フォルダが選択されていません。';
                     return;
                 }
 
@@ -2095,26 +2095,42 @@ function openPlaylistUpdateDialog() {
                 }
 
                 nextResults.sort(compareResultItemsAsc);
-                if (nextResults.length > 0) {
-                    nextResults[0].active = true;
-                }
 
-                resultItems.push(...nextResults);
+                const MAX_RESULT_ROWS = 100;
+                const totalCount = nextResults.length;
+                const isTruncated = totalCount > MAX_RESULT_ROWS;
+                const limitedResults = isTruncated
+                    ? nextResults.slice(0, MAX_RESULT_ROWS)
+                    : nextResults;
+
+                limitedResults.forEach((item, idx) => {
+                    item.active = idx === 0;
+                });
+
+                resultItems.push(...limitedResults);
                 renderResultRows();
                 applyResultToEdit(resultItems[0] || null);
 
                 const addCount = resultItems.filter(item => item.operation === '追加').length;
                 const delCount = resultItems.filter(item => item.operation === '削除').length;
 
+                const summaryMessage = isTruncated
+                    ? `比較完了（全${totalCount}件中 上位${MAX_RESULT_ROWS}件を表示：追加 ${addCount}件、削除 ${delCount}件）`
+                    : `比較完了：追加 ${addCount}件、削除 ${delCount}件`;
+
                 if (typeof hideToast === 'function') hideToast();
                 if (typeof showToast === 'function') {
-                    showToast(`比較完了：追加 ${addCount}件、削除 ${delCount}件`);
+                    if (isTruncated) {
+                        showToast(summaryMessage, 'warning', 5000);
+                    } else {
+                        showToast(summaryMessage);
+                    }
                 }
-                statusEl.textContent = `比較完了：追加 ${addCount}件、削除 ${delCount}件`;
+                if (statusEl) statusEl.textContent = summaryMessage;
             });
         } catch (error) {
             console.error('【エラー】比較処理中にエラーが発生しました:', error);
-            statusEl.textContent = '比較処理中にエラーが発生しました。';
+            if (statusEl) statusEl.textContent = '比較処理中にエラーが発生しました。';
             if (typeof hideToast === 'function') hideToast();
             if (typeof showToast === 'function') {
                 showToast('比較処理中にエラーが発生しました。', 'error', 4000);
