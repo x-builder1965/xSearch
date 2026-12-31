@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.03.0';
+// version   = 'Ver3.13.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -198,9 +198,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerFilterInputKeydown();
     // 🆑（クリアボタン）ベントのリスナー登録
     registerFilterClearBtnClick();
-    // 📝（プレイリスト編集ボタン）ベントのリスナー登録
+    // 📝（手動編集ボタン）ベントのリスナー登録
     registerPlaylistEditBtnClick();
-    // ↔️（メディア編集ボタン）ベントのリスナー登録
+    // ↔️（比較更新ボタン）ベントのリスナー登録
     registerPlaylistUpdateBtnClick();
     // ✨（AI検索ボタン）クリックイベントのリスナー登録
     registerFilterAiBtnClick();
@@ -262,7 +262,7 @@ async function setupHTMLLoad() {
             }
         }
 
-        // プレイリスト編集ダイアログの読み込みと画面への反映
+        // 手動編集ダイアログの読み込みと画面への反映
         const playlistEditRes = await fetch('index_playlistEdit.html');
         if (playlistEditRes.ok) {
             const htmlText = await playlistEditRes.text();
@@ -272,7 +272,7 @@ async function setupHTMLLoad() {
             if (template) document.body.appendChild(template);
         }
 
-        // メディア編集ダイアログの読み込みと画面への反映
+        // 比較更新ダイアログの読み込みと画面への反映
         const playlistUpdateRes = await fetch('index_playlistUpdate.html');
         if (playlistUpdateRes.ok) {
             const htmlText = await playlistUpdateRes.text();

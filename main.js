@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.11.0';
+// version   = 'Ver3.13.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -1941,7 +1941,7 @@ ipcMain.handle('app:searchMediaFiles', async (event, { folderPath, extensions })
     }
 });
 
-// メディア編集計画を反映する処理
+// 比較更新計画を反映する処理
 ipcMain.handle('app:applyPlaylistUpdatePlans', async (event, plans) => {
     if (!Array.isArray(plans) || plans.length === 0) {
         throw new Error('反映対象のプレイリストが指定されていません。');

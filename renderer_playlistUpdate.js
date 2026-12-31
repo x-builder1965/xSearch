@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.12.0';
+// version   = 'Ver3.13.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -69,7 +69,7 @@ function setupPlaylistUpdateWindowControls(box) {
                 height: rect.height
             }));
         } catch (error) {
-            console.error('【エラー】メディア編集ダイアログの位置・サイズ保存に失敗:', error);
+            console.error('【エラー】比較更新ダイアログの位置・サイズ保存に失敗:', error);
         }
     };
 
@@ -89,7 +89,7 @@ function setupPlaylistUpdateWindowControls(box) {
             box.style.top = `${Math.min(saved.top, window.innerHeight - height)}px`;
         }
     } catch (error) {
-        console.error('【エラー】メディア編集ダイアログの位置・サイズ復元に失敗:', error);
+        console.error('【エラー】比較更新ダイアログの位置・サイズ復元に失敗:', error);
     }
 
     const initialRect = box.getBoundingClientRect();

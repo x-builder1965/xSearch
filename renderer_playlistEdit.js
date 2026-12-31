@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.11.0';
+// version   = 'Ver3.13.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -852,7 +852,7 @@ function openPlaylistEditDialog() {
     box.className = 'playlist-edit-box';
     const template = document.getElementById('playlist-edit-template');
     if (!template) {
-        showToast('プレイリスト編集ダイアログの読み込みに失敗しました。', 'error');
+        showToast('手動編集ダイアログの読み込みに失敗しました。', 'error');
         return;
     }
     box.appendChild(template.content.cloneNode(true));

@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.09.0';
+ version   = 'Ver3.13.0';
  ------------------------------------------------------------------------- -->
 <table class="header-table">
     <caption>機能別コントロール・キー操作・マウス操作対応表</caption>
@@ -103,14 +103,14 @@
                 <td class="note">・チェックONの「タイトル」を対象にプレイリストファイルを再生</td>
             </tr>
             <tr>
-                <td>　・プレイリスト編集</td>
+                <td>　・手動編集</td>
                 <td class="icon">📝</td>
                 <td class="key no-data">なし</td>
                 <td class="mouse no-data">なし</td>
                 <td class="note">・行選択した「シリーズ」を対象にプレイリストファイルの編集ダイアログを表示</td>
             </tr>
             <tr>
-                <td>　・メディア編集</td>
+                <td>　・比較更新</td>
                 <td class="icon">↔️</td>
                 <td class="key no-data">なし</td>
                 <td class="mouse no-data">なし</td>
@@ -377,7 +377,7 @@
                 <td class="note">・分類グラフで選択した期間・要素のタイトル件数をスライド表示（電光掲示板方式）</td>
             </tr>
             <tr>
-                <td class="sub-title">プレイリスト編集：シリーズ編集</td>
+                <td class="sub-title">手動編集：シリーズ編集</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -440,7 +440,7 @@
                 <td class="note">・シリーズ編集の全項目の変更入力を取消。</td>
             </tr>
             <tr>
-                <td class="sub-title">プレイリスト編集：タイトルリスト</td>
+                <td class="sub-title">手動編集：タイトルリスト</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -468,7 +468,7 @@
                 <td class="note">・タイトル編集の全項目の変更入力を取消。</td>
             </tr>
             <tr>
-                <td class="sub-title">プレイリスト編集：タイトル編集</td>
+                <td class="sub-title">手動編集：タイトル編集</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -503,7 +503,7 @@
                 <td class="note">・「タイトル」の入力。</td>
             </tr>
             <tr>
-                <td class="sub-title">プレイリスト編集：操作パネル</td>
+                <td class="sub-title">手動編集：操作パネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -524,7 +524,7 @@
                 <td class="note">・プレイリスト更新ダイアログを閉じる。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：ヘッダー</td>
+                <td class="sub-title">比較更新：ヘッダー</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -538,7 +538,7 @@
                 <td class="note">・メディア検索フォルダ、プレイリスト検索フォルダの表示・非表示。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：メディア検索フォルダ（リスト）</td>
+                <td class="sub-title">比較更新：メディア検索フォルダ（リスト）</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -580,7 +580,7 @@
                 <td class="note">・メディア検索フォルダに新しい行を追加。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：メディア検索フォルダ（編集）</td>
+                <td class="sub-title">比較更新：メディア検索フォルダ（編集）</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -615,7 +615,7 @@
                 <td class="note">・メディア検索フォルダの拡張子を変更。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：比較結果（リスト）</td>
+                <td class="sub-title">比較更新：比較結果（リスト）</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -657,7 +657,7 @@
                 <td class="note">・変更された項目を「↔️比較」実行直後の状態に戻す。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：比較結果（編集）</td>
+                <td class="sub-title">比較更新：比較結果（編集）</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -769,7 +769,7 @@
                 <td class="note">・比較結果リストの「メディア」を表示。</td>
             </tr>
             <tr>
-                <td class="sub-title">メディア編集：操作パネル</td>
+                <td class="sub-title">比較更新：操作パネル</td>
                 <td class="icon sub-title"></td>
                 <td class="key sub-title"></td>
                 <td class="mouse sub-title"></td>
@@ -808,7 +808,7 @@
                 <td class="icon">❌</td>
                 <td class="key no-data">なし</td>
                 <td class="mouse no-data">なし</td>
-                <td class="note">・メディア編集ダイアログを閉じる。</td>
+                <td class="note">・比較更新ダイアログを閉じる。</td>
             </tr>
         </tbody>
     </table>
