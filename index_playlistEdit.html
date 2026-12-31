@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.13.0';
+ version   = 'Ver3.14.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-edit-template">
     <div class="playlist-edit-header">
@@ -41,6 +41,7 @@
                                 <th>変更<br><input id="playlist-edit-change-all" type="checkbox" title="変更を全選択/全解除" aria-label="変更を全選択/全解除"></th>
                                 <th>削除<br><input id="playlist-edit-delete-all" type="checkbox" title="削除を全選択/全解除" aria-label="削除を全選択/全解除"></th>
                                 <th>プレイリストファイル</th>
+                                <th>話数</th>
                                 <th>取消<br>↩️</th>
                             </tr>
                         </thead>
@@ -63,12 +64,18 @@
         <fieldset class="playlist-edit-fieldset">
             <legend>【パス確認】</legend>
             <div class="playlist-edit-path-grid">
-                <label for="playlist-edit-old-path">変更前：
-                    <input id="playlist-edit-old-path" type="text" readonly aria-label="変更前パス">
-                </label>
-                <label for="playlist-edit-new-path">変更後：
-                    <input id="playlist-edit-new-path" type="text" readonly aria-label="変更後パス">
-                </label>
+                <div class="playlist-edit-path-row">
+                    <label for="playlist-edit-old-path">変更前：
+                        <input id="playlist-edit-old-path" type="text" readonly aria-label="変更前パス">
+                    </label>
+                    <input id="playlist-edit-old-episode-count" class="playlist-edit-episode-count" type="text" readonly aria-label="変更前話数" title="変更前の話数">
+                </div>
+                <div class="playlist-edit-path-row">
+                    <label for="playlist-edit-new-path">変更後：
+                        <input id="playlist-edit-new-path" type="text" readonly aria-label="変更後パス">
+                    </label>
+                    <input id="playlist-edit-new-episode-count" class="playlist-edit-episode-count" type="text" readonly aria-label="変更後話数" title="変更後の話数">
+                </div>
             </div>
         </fieldset>
 

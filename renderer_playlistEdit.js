@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.13.0';
+// version   = 'Ver3.14.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -143,6 +143,24 @@ function isValidPeriod(value) {
 
 function getOptionalPlaylistEditValue(value) {
     return !value || value === '-' ? '' : value;
+}
+
+function resolvePlaylistEpisodeCount(current) {
+    if (!current) return 0;
+    const candidates = [
+        current.episodeCount,
+        current.episodesCount,
+        current.entryCount,
+        current.mediaCount,
+        current.count,
+        Array.isArray(current.entries) ? current.entries.length : undefined,
+        Array.isArray(current.items) ? current.items.length : undefined
+    ];
+    for (const value of candidates) {
+        const num = Number(value);
+        if (Number.isFinite(num) && num >= 0) return Math.trunc(num);
+    }
+    return 0;
 }
 
 function comparePlaylistEditItemsByTitleDate(left, right) {
@@ -562,9 +580,10 @@ function setupPlaylistEditContentSection(box, helpers) {
         selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < entries.length;
     };
 
-    const notifyContentDeleted = () => {
+    const notifyContentChange = action => {
         if (typeof onContentChange === 'function') {
             onContentChange({
+                action,
                 playlistPath: currentPlaylistPath,
                 remainingCount: entries.length,
                 isEmpty: entries.length === 0
@@ -595,7 +614,7 @@ function setupPlaylistEditContentSection(box, helpers) {
                 saveCurrentToCache();
                 clearValidationError('content');
                 render();
-                notifyContentDeleted();
+                notifyContentChange('delete');
             });
 
             rowsBody.appendChild(tr);
@@ -620,7 +639,7 @@ function setupPlaylistEditContentSection(box, helpers) {
             saveCurrentToCache();
             clearValidationError('content');
             render();
-            notifyContentDeleted();
+            notifyContentChange('add');
         }
         return added;
     };
@@ -687,7 +706,7 @@ function setupPlaylistEditContentSection(box, helpers) {
         saveCurrentToCache();
         clearValidationError('content');
         render();
-        notifyContentDeleted();
+        notifyContentChange('clear');
     };
 
     const onSelectAllChange = () => {
@@ -876,6 +895,8 @@ function openPlaylistEditDialog() {
     const titleNameInput = $('#playlist-edit-title-name');
     const oldPathInput = $('#playlist-edit-old-path');
     const newPathInput = $('#playlist-edit-new-path');
+    const oldEpisodeCountInput = $('#playlist-edit-old-episode-count');
+    const newEpisodeCountInput = $('#playlist-edit-new-episode-count');
     const statusMessage = $('#playlist-edit-status-message');
     let statusField = '';
     const validationErrors = new Map();
@@ -910,10 +931,14 @@ function openPlaylistEditDialog() {
     const contentSection = setupPlaylistEditContentSection(box, {
         clearValidationError,
         reportValidationError,
-        onContentChange: ({ isEmpty }) => {
+        onContentChange: ({ remainingCount, isEmpty }) => {
             if (!activeTitleRow) return;
             const rowIndex = titleRows.indexOf(activeTitleRow);
             if (rowIndex < 0) return;
+
+            if (Number.isFinite(Number(remainingCount))) {
+                activeTitleRow.episodeCount = Math.max(0, Math.trunc(Number(remainingCount)));
+            }
 
             clearValidationError('selection');
             activeTitleRow.changeManuallySet = true;
@@ -929,10 +954,13 @@ function openPlaylistEditDialog() {
             if (titleRow) {
                 const changeCheckbox = titleRow.querySelector('input[data-operation="change"]');
                 const deleteCheckbox = titleRow.querySelector('input[data-operation="delete"]');
+                const episodeCountCell = titleRow.querySelector('.playlist-edit-title-episode-count');
                 if (changeCheckbox) changeCheckbox.checked = activeTitleRow.changeChecked;
                 if (deleteCheckbox) deleteCheckbox.checked = activeTitleRow.deleteChecked;
+                if (episodeCountCell) episodeCountCell.textContent = String(activeTitleRow.episodeCount);
             }
 
+            updateActiveTitlePreview();
             updateAllTitleOperationCheckboxes();
             validateRelatedChecks();
         }
@@ -1001,9 +1029,12 @@ function openPlaylistEditDialog() {
     let activeTitleRow = null;
     const titleRows = dialogItems.map(current => {
         const oldPath = current.playlistPath || current.filePath;
+        const initialEpisodeCount = resolvePlaylistEpisodeCount(current);
         return {
             item: current,
             oldPath,
+            initialEpisodeCount,
+            episodeCount: initialEpisodeCount,
             changeChecked: false,
             changeManuallySet: false,
             deleteChecked: false,
@@ -1059,10 +1090,14 @@ function openPlaylistEditDialog() {
         if (!activeTitleRow) {
             oldPathInput.value = '';
             newPathInput.value = '';
+            if (oldEpisodeCountInput) oldEpisodeCountInput.value = '';
+            if (newEpisodeCountInput) newEpisodeCountInput.value = '';
             return;
         }
         oldPathInput.value = activeTitleRow.oldPath;
         newPathInput.value = getTitleTargetPath(activeTitleRow);
+        if (oldEpisodeCountInput) oldEpisodeCountInput.value = String(activeTitleRow.initialEpisodeCount);
+        if (newEpisodeCountInput) newEpisodeCountInput.value = String(activeTitleRow.episodeCount);
     }
 
     function setActiveTitleRow(row, options = {}) {
@@ -1101,9 +1136,11 @@ function openPlaylistEditDialog() {
             const changeCheckbox = titleRow.querySelector('input[data-operation="change"]');
             const deleteCheckbox = titleRow.querySelector('input[data-operation="delete"]');
             const fileNameCell = titleRow.querySelector('.playlist-edit-title-file-name');
+            const episodeCountCell = titleRow.querySelector('.playlist-edit-title-episode-count');
             if (changeCheckbox) changeCheckbox.checked = row.changeChecked;
             if (deleteCheckbox) deleteCheckbox.checked = row.deleteChecked;
             if (fileNameCell) fileNameCell.textContent = basenameWindows(targetPath);
+            if (episodeCountCell) episodeCountCell.textContent = String(row.episodeCount);
         });
         updateAllTitleOperationCheckboxes();
         updateActiveTitlePreview();
@@ -1165,9 +1202,15 @@ function openPlaylistEditDialog() {
         titleRows.forEach((row, index) => {
             const tr = document.createElement('tr');
             tr.dataset.index = String(index);
-            tr.innerHTML = '<td><input type="checkbox" data-index="' + index + '" data-operation="change" aria-label="変更"></td><td><input type="checkbox" data-index="' + index + '" data-operation="delete" aria-label="削除"></td><td></td><td><button type="button" title="初期値に戻す">↩️</button></td>';
+            tr.innerHTML =
+                '<td><input type="checkbox" data-index="' + index + '" data-operation="change" aria-label="変更"></td>' +
+                '<td><input type="checkbox" data-index="' + index + '" data-operation="delete" aria-label="削除"></td>' +
+                '<td></td>' +
+                '<td class="playlist-edit-title-episode-count"></td>' +
+                '<td><button type="button" title="初期値に戻す">↩️</button></td>';
             tr.children[2].className = 'playlist-edit-title-file-name';
             tr.children[2].textContent = basenameWindows(getTitleTargetPath(row));
+            tr.children[3].textContent = String(row.episodeCount);
             const changeCheckbox = tr.querySelector('input[data-operation="change"]');
             const deleteCheckbox = tr.querySelector('input[data-operation="delete"]');
             changeCheckbox.checked = row.changeChecked;
@@ -1226,6 +1269,7 @@ function openPlaylistEditDialog() {
                     rating: getOptionalPlaylistEditValue(row.item.titleRating),
                     name: row.item.titleName || ''
                 };
+                row.episodeCount = row.initialEpisodeCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
                 row.deleteChecked = false;
@@ -1267,6 +1311,7 @@ function openPlaylistEditDialog() {
                     rating: getOptionalPlaylistEditValue(row.item.titleRating),
                     name: row.item.titleName || ''
                 };
+                row.episodeCount = row.initialEpisodeCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
                 row.deleteChecked = false;
@@ -1619,6 +1664,8 @@ function openPlaylistEditDialog() {
                             current.playlistStatus = resolvePlaylistStatus(current, entryMeta);
                             current.updatedAt = entryMeta.updatedAt;
                             current.modifiedAt = entryMeta.modifiedAt;
+                        } else if (Number.isFinite(Number(row.episodeCount))) {
+                            current.episodeCount = Math.max(0, Math.trunc(Number(row.episodeCount)));
                         }
                     }
                 }
@@ -1639,7 +1686,17 @@ function openPlaylistEditDialog() {
                 const previousKey = toPathKey(previousPath);
                 const newPath = changedPaths.get(previousKey) || getTitleTargetPath(row);
                 const newKey = toPathKey(newPath);
+                const entryMeta = writtenEntryMeta.get(previousKey)
+                    || writtenEntryMeta.get(newKey)
+                    || null;
+                const confirmedCount = entryMeta
+                    ? Math.max(0, Math.trunc(Number(entryMeta.count) || 0))
+                    : Math.max(0, Math.trunc(Number(row.episodeCount) || 0));
+
                 row.oldPath = newPath;
+                row.initialEpisodeCount = confirmedCount;
+                row.episodeCount = confirmedCount;
+                if (row.item) row.item.episodeCount = confirmedCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
                 row.deleteChecked = false;
@@ -1686,6 +1743,8 @@ function openPlaylistEditDialog() {
                 titleNameInput.value = '';
                 oldPathInput.value = '';
                 newPathInput.value = '';
+                if (oldEpisodeCountInput) oldEpisodeCountInput.value = '';
+                if (newEpisodeCountInput) newEpisodeCountInput.value = '';
                 void contentSection.loadForPlaylist('', []);
             }
 

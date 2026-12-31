@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.13.0';
+// version   = 'Ver3.14.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -155,77 +155,116 @@ function setGeminiApiKey(apiKey) {
 window.setGeminiApiKey = setGeminiApiKey;
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // 🔲初期処理🔲
-    // chart.jsロード
-    await setupChartJpLoad();
-    // HTMLロード
-    await setupHTMLLoad();
-    // ローカルストレージから状態を復元
-    await loadFromLocalStorage();
-    // 初回保持（もし未定義なら現在のitemsを保持）
-    await setupRawItem();
+    const blockInputEvent = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') {
+            event.stopImmediatePropagation();
+        }
+    };
 
-    // 🔲イベント登録処理🔲
-    // ☀️／🌙テーマ切替イベントのリスナー登録
-    registerThemeToggleBtnClick();
-    // 進捗イベントのリスナー登録
-    registerWindowApiProgress();
-    // 📁プレイリスト検索イベントのリスナー登録
-    registerSelectDirBtnClick();
-    // 🔎プレイリスト再建策イベントのリスナー登録
-    registerFastSearchBtnClick();
-    // 💾保存ボタンイベントのリスナー登録
-    registerSaveBtnClick();
-    // 📽️まとめて再生ボタンイベントのリスナー登録
-    registerPlayBtnClick();
-    // ⚙️ボタンクリックベントのリスナー登録
-    registerPlayerConfigBtnClick();
-    // 📤エクスポートボタンクリックベントのリスナー登録
-    registerExportBtnClick();
-    // 📤インポートボタンクリックベントのリスナー登録
-    registerImportBtnClick();
-    // ❌検索・再検索のキャンセルクリックイベントのリスナー登録
-    registerScanCancelBtnClick();
-    // ESCキー押下によるキャンセル処理のリスナー登録
-    registerWindowKeydown();
-     // リストヘッダーの全選択 / 全解除の変更イベントのリスナー登録
-    registerSelectAllSelectChange();
-    // メニュー外のクリック（左右クリック）でメニューを閉じる
-    registerDocumentMousedown();
-    // リアルタイムフィルタリングベントのリスナー登録
-    registerFilterInputInput();
-    // フィルタ条件のキー入力イベントのリスナー登録
-    registerFilterInputKeydown();
-    // 🆑（クリアボタン）ベントのリスナー登録
-    registerFilterClearBtnClick();
-    // 📝（手動編集ボタン）ベントのリスナー登録
-    registerPlaylistEditBtnClick();
-    // ↔️（比較更新ボタン）ベントのリスナー登録
-    registerPlaylistUpdateBtnClick();
-    // ✨（AI検索ボタン）クリックイベントのリスナー登録
-    registerFilterAiBtnClick();
-    // リストの各見出し項目（th）の右クリックベントのリスナー登録
-    registerPlaylistTableThContextmenu();
-    // トースタークリックイベントのリスナー登録
-    registerToastMessageClick();
-    // トースターマウスエンターイベントのリスナー登録
-    registerToastMessageMouseenter();
-    // トースターマウスリーヴイベントのリスナー登録
-    registerToastMessageMouseleave();
-    // ダッシュボード切替のクリックイベントのリスナー登録
-    registerViewToggleEvents();
-    // シリーズツリーの表示・リサイズ・選択イベントのリスナー登録
-    registerSeriesTreeEvents();
-    // リストの対象列の幅変更・リセットイベントのリスナー登録
-    registerPlaylistColumnResize();
+    const blockedEvents = [
+        'pointerdown',
+        'mousedown',
+        'click',
+        'contextmenu',
+        'keydown',
+        'beforeinput'
+    ];
 
-    // 起動時に一度フィルタ（または全件表示）を適用して件数を正しく表示させる
-    applyFilter();
-    // テーマの適用
-    applyTheme();
+    const setInitBusyState = busy => {
+        document.documentElement.classList.toggle('is-init-busy', busy);
+        document.body.classList.toggle('is-init-busy', busy);
+        document.documentElement.style.cursor = busy ? 'wait' : '';
+        document.body.style.cursor = busy ? 'wait' : '';
 
-    if (!GEMINI_API_KEY) {
-        showToast("Gemini APIキーがlocalStorageにありません。", 'warning', 10000);
+        for (const eventName of blockedEvents) {
+            if (busy) {
+                window.addEventListener(eventName, blockInputEvent, { capture: true, passive: false });
+            } else {
+                window.removeEventListener(eventName, blockInputEvent, { capture: true });
+            }
+        }
+    };
+
+    setInitBusyState(true);
+    showToast('初期準備中...', 'info', 0);
+
+    try {
+        // 🔲初期処理🔲
+        // chart.jsロード
+        await setupChartJpLoad();
+        // HTMLロード
+        await setupHTMLLoad();
+        // ローカルストレージから状態を復元
+        await loadFromLocalStorage();
+        // 初回保持（もし未定義なら現在のitemsを保持）
+        await setupRawItem();
+
+        // 🔲イベント登録処理🔲
+        // ☀️／🌙テーマ切替イベントのリスナー登録
+        registerThemeToggleBtnClick();
+        // 進捗イベントのリスナー登録
+        registerWindowApiProgress();
+        // 📁プレイリスト検索イベントのリスナー登録
+        registerSelectDirBtnClick();
+        // 🔎プレイリスト再検索イベントのリスナー登録
+        registerFastSearchBtnClick();
+        // 💾保存ボタンイベントのリスナー登録
+        registerSaveBtnClick();
+        // 📽️まとめて再生ボタンイベントのリスナー登録
+        registerPlayBtnClick();
+        // ⚙️ボタンクリックイベントのリスナー登録
+        registerPlayerConfigBtnClick();
+        // 📤エクスポートボタンクリックイベントのリスナー登録
+        registerExportBtnClick();
+        // 📤インポートボタンクリックイベントのリスナー登録
+        registerImportBtnClick();
+        // ❌検索・再検索のキャンセルクリックイベントのリスナー登録
+        registerScanCancelBtnClick();
+        // ESCキー押下によるキャンセル処理のリスナー登録
+        registerWindowKeydown();
+        // リストヘッダーの全選択 / 全解除の変更イベントのリスナー登録
+        registerSelectAllSelectChange();
+        // メニュー外のクリック（左右クリック）でメニューを閉じる
+        registerDocumentMousedown();
+        // リアルタイムフィルタリングイベントのリスナー登録
+        registerFilterInputInput();
+        // フィルタ条件のキー入力イベントのリスナー登録
+        registerFilterInputKeydown();
+        // 🆑（クリアボタン）イベントのリスナー登録
+        registerFilterClearBtnClick();
+        // 📝（手動編集ボタン）イベントのリスナー登録
+        registerPlaylistEditBtnClick();
+        // ↔️（比較更新ボタン）イベントのリスナー登録
+        registerPlaylistUpdateBtnClick();
+        // ✨（AI検索ボタン）クリックイベントのリスナー登録
+        registerFilterAiBtnClick();
+        // リストの各見出し項目（th）の右クリックイベントのリスナー登録
+        registerPlaylistTableThContextmenu();
+        // トースタークリックイベントのリスナー登録
+        registerToastMessageClick();
+        // トースターマウスエンターイベントのリスナー登録
+        registerToastMessageMouseenter();
+        // トースターマウスリーヴイベントのリスナー登録
+        registerToastMessageMouseleave();
+        // ダッシュボード切替のクリックイベントのリスナー登録
+        registerViewToggleEvents();
+        // シリーズツリーの表示・リサイズ・選択イベントのリスナー登録
+        registerSeriesTreeEvents();
+        // リストの対象列の幅変更・リセットイベントのリスナー登録
+        registerPlaylistColumnResize();
+      
+        // 起動時に一度フィルタ（または全件表示）を適用して件数を正しく表示させる
+        applyFilter();
+        // テーマの適用
+        applyTheme();
+
+        if (!GEMINI_API_KEY) {
+            showToast('Gemini APIキーがlocalStorageにありません。', 'warning', 10000);
+        }
+    } finally {
+        setInitBusyState(false);
     }
 });
 
