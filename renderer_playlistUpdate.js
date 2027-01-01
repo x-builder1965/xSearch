@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.19.0';
+// version   = 'Ver3.21.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -1646,23 +1646,16 @@ function openPlaylistUpdateDialog() {
     const normalizeDirPathForAutoEdit = (targetPath) => {
         const raw = String(targetPath ?? '').trim();
         if (!raw) return '';
-        if (typeof normalizeComparePath === 'function') {
-            return normalizeComparePath(raw).replace(/\/+$/, '');
-        }
-        return raw.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+        return raw.replace(/\\/g, '/').replace(/\/+$/, '');
     };
 
     const getFolderPartForAutoEdit = (fullPath) => {
         const raw = String(fullPath ?? '').trim();
         if (!raw) return '';
-        if (typeof getCompareParentDir === 'function') {
-            const norm = normalizeDirPathForAutoEdit(raw);
-            return normalizeDirPathForAutoEdit(getCompareParentDir(norm));
-        }
-        const normalized = raw.replace(/\\/g, '/').replace(/\/+$/, '');
+        const normalized = normalizeDirPathForAutoEdit(raw);
         const lastSlash = normalized.lastIndexOf('/');
         if (lastSlash <= 0) return '';
-        return normalized.slice(0, lastSlash).toLowerCase();
+        return normalized.slice(0, lastSlash);
     };
 
     const getLeafFolderName = (folderPath) => {
@@ -1747,9 +1740,10 @@ function openPlaylistUpdateDialog() {
     const findMatchingCategoryFromMediaFolders = (mediaDirNorm) => {
         if (!mediaDirNorm) return '';
         const matched = mediaItems.find(m => {
-            const folderNorm = normalizeDirPathForAutoEdit(m.folder);
+            const folderNorm = normalizeDirPathForAutoEdit(m.folder).toLowerCase();
             if (!folderNorm) return false;
-            return mediaDirNorm === folderNorm || mediaDirNorm.startsWith(`${folderNorm}/`);
+            const targetNorm = mediaDirNorm.toLowerCase();
+            return targetNorm === folderNorm || targetNorm.startsWith(`${folderNorm}/`);
         });
         if (matched?.category) return matched.category;
         const activeMedia = mediaItems.find(m => m.active) || mediaItems[0];
@@ -1766,7 +1760,10 @@ function openPlaylistUpdateDialog() {
             if (!playlistPath) continue;
 
             const entries = await readPlaylistEntriesCached(playlistPath);
-            const hit = entries.some(entryPath => getFolderPartForAutoEdit(entryPath) === targetDir);
+            const targetDirNorm = targetDir.toLowerCase();
+            const hit = entries.some(entryPath =>
+                getFolderPartForAutoEdit(entryPath).toLowerCase() === targetDirNorm
+            );
             if (!hit) continue;
 
             const seriesParts = splitJoinedMetaParts(item.series, item.folder || '');
