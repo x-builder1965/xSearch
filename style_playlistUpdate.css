@@ -221,12 +221,6 @@
     padding: 0;
     text-align: center;
 }
-.playlist-update-result-list th:nth-child(10),
-.playlist-update-result-list td:nth-child(10) {
-    width: 8em;
-    min-width: 8em;
-    max-width: 8em;
-}
 .playlist-update-result-list th:nth-child(2),
 .playlist-update-result-list td:nth-child(2) {
     width: 4.5em;
