@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.14.0';
+// version   = 'Ver3.16.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -1677,8 +1677,8 @@ function openPlaylistEditDialog() {
             } else if (changedPaths.has(selectedKey)) {
                 appState.selectedPlaylistPath = changedPaths.get(selectedKey);
             }
-            saveToLocalStorage();
             await applyFilter(false);
+            saveToLocalStorage();
             if (typeof updateDashboard === 'function') updateDashboard();
 
             for (const row of changeRows) {

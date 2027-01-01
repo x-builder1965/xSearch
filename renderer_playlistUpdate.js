@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.15.0';
+// version   = 'Ver3.16.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -753,6 +753,26 @@ function resolveConfirmPlaylistPath(rootDir, item) {
     return `${parts.join('\\')}\\${fileName}`;
 }
 
+function hasEditedConfirmMetadata(item) {
+    const original = item?.original || {};
+    return ['category', 'folder', 'series', 'title'].some(key => {
+        const currentValue = key === 'series' || key === 'title'
+            ? sanitizeCompareDisplayValue(item?.[key])
+            : String(item?.[key] ?? '').trim();
+        const originalValue = key === 'series' || key === 'title'
+            ? sanitizeCompareDisplayValue(original[key])
+            : String(original[key] ?? '').trim();
+        return currentValue !== originalValue;
+    });
+}
+
+function resolveConfirmResultPlaylistPath(rootDir, item) {
+    if (item?.operation === '追加' && hasEditedConfirmMetadata(item)) {
+        return resolveConfirmPlaylistPath(rootDir, { ...item, playlistPath: '' });
+    }
+    return resolveConfirmPlaylistPath(rootDir, item);
+}
+
 function resolveConfirmCategoryRoot(rootDir, category) {
     const baseRoot = String(rootDir ?? '').trim().replace(/[\\/]+$/, '');
     const cat = String(category ?? '').trim();
@@ -764,27 +784,47 @@ async function buildConfirmPlansFromResults(rootDir, items, readEntriesFn) {
         row => row && row.selected && row.operation !== '変更なし'
     );
 
+    const existingPlaylistPathKeys = new Set(
+        (Array.isArray(appState?.rawItems) ? appState.rawItems : [])
+            .map(item => item?.playlistPath || item?.path || item?.filePath || item?.fullPath || '')
+            .map(normalizeComparePath)
+            .filter(Boolean)
+    );
     const grouped = new Map();
 
     for (const row of checkedRows) {
         const sanitizedSeries = sanitizeCompareDisplayValue(row?.series);
         const sanitizedTitle = sanitizeCompareDisplayValue(row?.title);
+        const isEditedAddition = row.operation === '追加' && hasEditedConfirmMetadata(row);
         const normalizedRow = {
             ...row,
             series: sanitizedSeries,
             title: sanitizedTitle
         };
-        const playlistPath = resolveConfirmPlaylistPath(rootDir, normalizedRow);
+        const playlistPath = resolveConfirmResultPlaylistPath(rootDir, normalizedRow);
         const playlistKey = normalizeComparePath(playlistPath);
         if (!playlistKey || !sanitizedTitle) continue;
 
         if (!grouped.has(playlistKey)) {
+            const seriesMeta = splitCompareMetaEntry(sanitizedSeries, row.folder || '');
+            const titleMeta = splitCompareMetaEntry(sanitizedTitle, '');
             grouped.set(playlistKey, {
                 playlistPath,
                 category: String(row.category ?? '').trim(),
                 categoryRootPath: resolveConfirmCategoryRoot(rootDir, row.category),
+                seriesKana: seriesMeta.kana,
+                seriesPeriod: seriesMeta.periodOrDate,
+                seriesRating: seriesMeta.rating,
+                seriesName: seriesMeta.name,
+                titleKana: titleMeta.kana,
+                titleDate: titleMeta.periodOrDate,
+                titleRating: titleMeta.rating,
+                titleName: titleMeta.name,
+                readExisting: !isEditedAddition || existingPlaylistPathKeys.has(playlistKey),
                 ops: []
             });
+        } else if (!isEditedAddition || existingPlaylistPathKeys.has(playlistKey)) {
+            grouped.get(playlistKey).readExisting = true;
         }
 
         const mediaPath = String(row.media ?? '').trim();
@@ -798,7 +838,9 @@ async function buildConfirmPlansFromResults(rootDir, items, readEntriesFn) {
 
     const plans = [];
     for (const group of grouped.values()) {
-        const entriesA = await readEntriesFn(group.playlistPath);
+        const entriesA = group.readExisting
+            ? await readEntriesFn(group.playlistPath)
+            : [];
         const mergedMap = new Map();
 
         if (Array.isArray(entriesA)) {
@@ -827,6 +869,15 @@ async function buildConfirmPlansFromResults(rootDir, items, readEntriesFn) {
         plans.push({
             playlistPath: group.playlistPath,
             categoryRootPath: group.categoryRootPath,
+            category: group.category,
+            seriesKana: group.seriesKana,
+            seriesPeriod: group.seriesPeriod,
+            seriesRating: group.seriesRating,
+            seriesName: group.seriesName,
+            titleKana: group.titleKana,
+            titleDate: group.titleDate,
+            titleRating: group.titleRating,
+            titleName: group.titleName,
             mediaPaths,
             mediaFolders,
             isEmpty: mediaPaths.length === 0
@@ -2096,7 +2147,7 @@ $('playlist-update-compare').addEventListener('click', async () => {
 
                 nextResults.sort(compareResultItemsAsc);
 
-                const MAX_RESULT_ROWS = 100;
+                const MAX_RESULT_ROWS = 1000;
                 const totalCount = nextResults.length;
                 const isTruncated = totalCount > MAX_RESULT_ROWS;
                 const limitedResults = isTruncated
@@ -2332,9 +2383,10 @@ $('playlist-update-compare').addEventListener('click', async () => {
                 continue;
             }
 
+            const confirmedPlaylistPath = resolveConfirmResultPlaylistPath(rootDir, row);
             row.operation = '変更なし';
             row.selected = false;
-            row.playlistPath = row.playlistPath || resolveConfirmPlaylistPath(rootDir, row);
+            row.playlistPath = confirmedPlaylistPath;
             row.original = createOriginalSnapshot(row);
             appliedRowCount += 1;
         }
@@ -2467,22 +2519,20 @@ $('playlist-update-compare').addEventListener('click', async () => {
 
         for (const row of rowItems) {
             if (!row) continue;
-            const candidatePath = row.playlistPath || row.filePath || row.path || (
-                typeof resolveConfirmPlaylistPath === 'function'
-                    ? resolveConfirmPlaylistPath(rootDir, row)
-                    : ''
-            );
+            const candidatePath = resolveConfirmResultPlaylistPath(rootDir, row);
             if (!candidatePath) continue;
+            const seriesMeta = splitCompareMetaEntry(row.series, row.folder || '');
+            const titleMeta = splitCompareMetaEntry(row.title, '');
             registerMeta(candidatePath, {
                 category: row.category || '',
-                seriesKana: row.seriesKana || row.kana || '',
-                seriesPeriod: row.seriesPeriod || row.period || '',
-                seriesRating: row.seriesRating || row.rating || '',
-                seriesName: row.series || row.seriesName || '',
-                titleKana: row.titleKana || '',
-                titleDate: row.titleDate || row.date || '',
-                titleRating: row.titleRating || '',
-                titleName: row.title || row.titleName || ''
+                seriesKana: row.seriesKana || row.kana || seriesMeta.kana,
+                seriesPeriod: row.seriesPeriod || row.period || seriesMeta.periodOrDate,
+                seriesRating: row.seriesRating || row.rating || seriesMeta.rating,
+                seriesName: row.seriesName || seriesMeta.name,
+                titleKana: row.titleKana || titleMeta.kana,
+                titleDate: row.titleDate || row.date || titleMeta.periodOrDate,
+                titleRating: row.titleRating || titleMeta.rating,
+                titleName: row.titleName || titleMeta.name
             });
         }
 
@@ -2608,6 +2658,15 @@ $('playlist-update-compare').addEventListener('click', async () => {
                         const count = typeof meta.entryCount === 'number'
                             ? meta.entryCount
                             : (item.episodeCount ?? item.entryCount ?? 0);
+                        if (meta.category) item.category = meta.category;
+                        if (meta.seriesKana) item.seriesKana = meta.seriesKana;
+                        if (meta.seriesPeriod) item.seriesPeriod = meta.seriesPeriod;
+                        if (meta.seriesRating) item.seriesRating = meta.seriesRating;
+                        if (meta.seriesName) item.seriesName = meta.seriesName;
+                        if (meta.titleKana) item.titleKana = meta.titleKana;
+                        if (meta.titleDate) item.titleDate = meta.titleDate;
+                        if (meta.titleRating) item.titleRating = meta.titleRating;
+                        if (meta.titleName) item.titleName = meta.titleName;
                         item.episodeCount = count;
                         item.entryCount = count;
                         item.playlistStatus = resolveUpdatePlaylistStatus(item, count, 'OK');
@@ -2640,9 +2699,6 @@ $('playlist-update-compare').addEventListener('click', async () => {
             }
         }
 
-        if (typeof saveToLocalStorage === 'function') {
-            saveToLocalStorage();
-        }
     };
 
     // -- 分画3: 「✅ 確定」イベント結線・ビュー反映・ダイアログ終了 --
@@ -2712,6 +2768,9 @@ $('playlist-update-compare').addEventListener('click', async () => {
                         appState.recentlyConfirmedKeys.clear();
                     }
 
+                    if (typeof saveToLocalStorage === 'function') {
+                        saveToLocalStorage();
+                    }
                     if (typeof updateDashboard === 'function') updateDashboard();
 
                     const dialogSummary = applyConfirmResultToUpdateDialog(plans, results, rootDir);
