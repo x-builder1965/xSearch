@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.14.0';
+// version   = 'Ver3.22.0';
 // ---------------------------------------------------------------------
 // 🔲イミディエイト定義🔲
 let GEMINI_API_KEY = '';
@@ -650,8 +650,14 @@ function handleRowSelection(item, tr, tbody) {
 // 列別ダブルクリックハンドラ群
 async function handleSeriesDblClick(item, tr) {
     item.viewCount = (item.viewCount ?? 0) + 1;
-    appState.items.forEach(other => {
-        if (other.seriesName === item.seriesName) other.viewCount = item.viewCount;
+    const itemsToUpdate = new Set([
+        ...(Array.isArray(appState.rawItems) ? appState.rawItems : []),
+        ...appState.items
+    ]);
+    itemsToUpdate.forEach(other => {
+        if (item.folderPath && other.folderPath === item.folderPath) {
+            other.viewCount = item.viewCount;
+        }
     });
     saveToLocalStorage();
     renderTable();
