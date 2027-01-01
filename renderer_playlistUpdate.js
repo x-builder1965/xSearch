@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.16.0';
+// version   = 'Ver3.17.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -1202,22 +1202,66 @@ function openPlaylistUpdateDialog() {
         $('playlist-update-media-path').value = item.media;
     }
 
+    function rejectDeletionMetadataEdit(item, changedFields) {
+        if (!item || changedFields.length === 0) return false;
+        const original = item.original || createOriginalSnapshot(item);
+        item.category = original.category;
+        item.folder = original.folder;
+        item.series = sanitizeCompareDisplayValue(original.series);
+        item.title = sanitizeCompareDisplayValue(original.title);
+        if (item.active) applyResultToEdit(item);
+        renderResultRows();
+
+        const message = `削除行では${changedFields.join('・')}を変更できません。元の値に戻しました。`;
+        const statusEl = $('playlist-update-status-message');
+        if (statusEl) {
+            statusEl.textContent = message;
+            statusEl.classList.add('has-error');
+        }
+        if (typeof hideToast === 'function') hideToast();
+        if (typeof showToast === 'function') {
+            showToast(message, 'error', 5000);
+        }
+        return true;
+    }
+
     function syncActiveResultFromEdit() {
         const item = resultItems.find(row => row.active);
-        if (!item) return;
-        item.category = $('playlist-update-category').value;
-        item.folder = $('playlist-update-folder').value;
+        if (!item) return false;
+        const proposedCategory = $('playlist-update-category').value;
+        const proposedFolder = $('playlist-update-folder').value;
         const seriesKana = $('playlist-update-series-kana').value.trim();
         const seriesPeriod = $('playlist-update-series-period').value.trim();
         const seriesRating = $('playlist-update-series-rating').value.trim();
         const seriesName = $('playlist-update-series-name').value.trim();
-        item.series = joinCompareParts(seriesKana, seriesPeriod, seriesRating, seriesName);
         const titleKana = $('playlist-update-title-kana').value.trim();
         const titleDate = $('playlist-update-title-date').value.trim();
         const titleRating = $('playlist-update-title-rating').value.trim();
         const titleName = $('playlist-update-title-name').value.trim();
-        item.title = joinCompareParts(titleKana, titleDate, titleRating, titleName);
+        const proposedSeries = joinCompareParts(seriesKana, seriesPeriod, seriesRating, seriesName);
+        const proposedTitle = joinCompareParts(titleKana, titleDate, titleRating, titleName);
+
+        if (item.operation === '削除') {
+            const original = item.original || createOriginalSnapshot(item);
+            const changedFields = [];
+            if (proposedCategory !== original.category) changedFields.push('分類');
+            if (proposedFolder !== original.folder) changedFields.push('フォルダ');
+            if (proposedSeries !== sanitizeCompareDisplayValue(original.series)) changedFields.push('シリーズ');
+            if (proposedTitle !== sanitizeCompareDisplayValue(original.title)) changedFields.push('タイトル');
+
+            if (changedFields.length > 0) {
+                return rejectDeletionMetadataEdit(item, changedFields);
+            }
+        }
+
+        item.category = proposedCategory;
+        item.folder = proposedFolder;
+        item.series = proposedSeries;
+        item.title = proposedTitle;
+        const statusEl = $('playlist-update-status-message');
+        if (statusEl) statusEl.classList.remove('has-error');
         renderResultRows();
+        return false;
     }
 
     let copiedResultFields = null;
@@ -1283,26 +1327,44 @@ function openPlaylistUpdateDialog() {
                 };
                 copiedResultItem = item;
                 renderResultRows();
-                $('playlist-update-status-message').textContent =
+                const statusEl = $('playlist-update-status-message');
+                statusEl.textContent =
                     `複写しました（分類: ${copiedResultFields.category} / フォルダ: ${copiedResultFields.folder} / シリーズ: ${copiedResultFields.series} / タイトル: ${copiedResultFields.title}）`;
+                statusEl.classList.remove('has-error');
             });
 
             tr.querySelector('.playlist-update-paste-btn').addEventListener('click', () => {
                 if (!copiedResultFields) return;
+                if (item.operation === '削除') {
+                    const original = item.original || createOriginalSnapshot(item);
+                    const changedFields = [];
+                    if (copiedResultFields.category !== original.category) changedFields.push('分類');
+                    if (copiedResultFields.folder !== original.folder) changedFields.push('フォルダ');
+                    if (sanitizeCompareDisplayValue(copiedResultFields.series) !== sanitizeCompareDisplayValue(original.series)) changedFields.push('シリーズ');
+                    if (sanitizeCompareDisplayValue(copiedResultFields.title) !== sanitizeCompareDisplayValue(original.title)) changedFields.push('タイトル');
+                    if (rejectDeletionMetadataEdit(item, changedFields)) return;
+                }
                 item.category = copiedResultFields.category;
                 item.folder = copiedResultFields.folder;
                 item.series = copiedResultFields.series;
                 item.title = copiedResultFields.title;
                 renderResultRows();
-                if (item.active) applyResultToEdit(item);
-                $('playlist-update-status-message').textContent = '退避した分類・フォルダ・シリーズ・タイトルを貼り付けました。';
+                if (item.active) {
+                    applyResultToEdit(item);
+                    syncActiveResultFromEdit();
+                }
+                const statusEl = $('playlist-update-status-message');
+                statusEl.textContent = '退避した分類・フォルダ・シリーズ・タイトルを貼り付けました。';
+                statusEl.classList.remove('has-error');
             });
 
             tr.querySelector('.playlist-update-cancel-btn').addEventListener('click', () => {
                 restoreResultItemFields(item);
                 renderResultRows();
                 if (item.active) applyResultToEdit(item);
-                $('playlist-update-status-message').textContent = '選択行の編集内容を取り消しました。';
+                const statusEl = $('playlist-update-status-message');
+                statusEl.textContent = '選択行の編集内容を取り消しました。';
+                statusEl.classList.remove('has-error');
             });
 
             tr.addEventListener('click', event => {
@@ -2263,15 +2325,16 @@ $('playlist-update-compare').addEventListener('click', async () => {
         const autoEditBtn = $('playlist-update-auto-edit');
         const statusEl = $('playlist-update-status-message');
 
-        const targetItems = resultItems.filter(item => {
-            const seriesEmpty = !sanitizeCompareDisplayValue(item.series);
-            const titleEmpty = !sanitizeCompareDisplayValue(item.title);
-            return seriesEmpty && titleEmpty;
-        });
+        const targetItems = resultItems.filter(item =>
+            item.selected === true && item.operation === '追加'
+        );
 
         if (targetItems.length === 0) {
-            const msg = '自動編集対象の行（シリーズ・タイトルともに空欄）がありません。';
-            if (statusEl) statusEl.textContent = msg;
+            const msg = '自動編集対象の行（チェックONかつ処理が「追加」）がありません。';
+            if (statusEl) {
+                statusEl.textContent = msg;
+                statusEl.classList.remove('has-error');
+            }
             if (typeof showToast === 'function') showToast(msg, 'info', 3000);
             return;
         }
@@ -2329,7 +2392,10 @@ $('playlist-update-compare').addEventListener('click', async () => {
             });
 
             const doneMsg = `自動編集が完了しました（${updatedCount}件更新）。`;
-            if (statusEl) statusEl.textContent = doneMsg;
+            if (statusEl) {
+                statusEl.textContent = doneMsg;
+                statusEl.classList.remove('has-error');
+            }
             if (typeof hideToast === 'function') hideToast();
             if (typeof showToast === 'function') showToast(doneMsg);
         } catch (error) {
