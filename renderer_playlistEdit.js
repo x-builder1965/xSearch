@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.16.0';
+// version   = 'Ver3.20.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -907,6 +907,7 @@ function openPlaylistEditDialog() {
             statusField = '';
             statusMessage.textContent = '';
             statusMessage.classList.remove('has-error');
+            statusMessage.classList.remove('has-warning');
         }
     }
 
@@ -915,8 +916,19 @@ function openPlaylistEditDialog() {
         validationErrors.set(fieldId, message);
         statusField = fieldId;
         statusMessage.textContent = message;
+        statusMessage.classList.remove('has-warning');
         statusMessage.classList.add('has-error');
         if (isNewError) showToast(message, 'error');
+    }
+
+    function reportValidationWarning(fieldId, message) {
+        const isNewWarning = validationErrors.get(fieldId) !== message;
+        validationErrors.set(fieldId, message);
+        statusField = fieldId;
+        statusMessage.textContent = message;
+        statusMessage.classList.remove('has-error');
+        statusMessage.classList.add('has-warning');
+        if (isNewWarning) showToast(message, 'warning');
     }
 
     function validateInput(input) {
@@ -1055,7 +1067,7 @@ function openPlaylistEditDialog() {
             titleRows.filter(row => !row.deleteChecked).map(row => row.target)
         );
         if (message) {
-            reportValidationError('related', message);
+            reportValidationWarning('related', message);
             return message;
         }
 
@@ -1477,7 +1489,7 @@ function openPlaylistEditDialog() {
                 }
             }
         }
-        if (validateRelatedChecks()) return;
+        validateRelatedChecks();
         if (!selectedRows.length) {
             reportValidationError('selection', '変更または削除するプレイリストにチェックを入れてください。');
             return;
@@ -1494,6 +1506,7 @@ function openPlaylistEditDialog() {
         statusField = 'operation';
         statusMessage.textContent = progressMessage;
         statusMessage.classList.remove('has-error');
+        statusMessage.classList.remove('has-warning');
         if (typeof hideToast === 'function') hideToast();
         showToast(progressMessage, 'info', 0);
         setEditBusyCursor(true);
@@ -1751,6 +1764,7 @@ function openPlaylistEditDialog() {
             validationErrors.clear();
             statusField = '';
             statusMessage.classList.remove('has-error');
+            statusMessage.classList.remove('has-warning');
             updateAllTitlePreviews();
             validateRelatedChecks();
 
