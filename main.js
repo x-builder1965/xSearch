@@ -977,86 +977,54 @@ async function checkPlaylistStatus(folderPath, lines) {
 
 // シリーズ情報の動的パース関数
 function parseSeriesInfo(folderName) {
-    const parts = folderName.split('_');
-    let kana = '';
-    let period = '';
-    let rating = '';
-    const remainingParts = [];
-
-    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/;
-    const periodRegex = /^\d{6}～\d{6}$/;
-    const ratingRegex = /^[★☆]{5}$/;
-
-    for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        const isLast = (i === parts.length - 1);
-
-        // 最後の要素以外をメタデータ候補として判定
-        if (!isLast) {
-            if (!kana && kanaRegex.test(part)) {
-                kana = part === '@' ? '＠' : part;
-                continue;
-            }
-            if (!period && periodRegex.test(part)) {
-                period = part;
-                continue;
-            }
-            if (!rating && ratingRegex.test(part)) {
-                rating = part;
-                continue;
-            }
-        }
-        remainingParts.push(part);
+    const text = String(folderName || '').trim();
+    const parts = text
+        ? text.split('_').map(part => part.trim()).filter(part => part && !/^\([^)]*\)$/.test(part))
+        : [];
+    if (parts.length === 3 &&
+        /^\d{6}$/.test(parts[0]) &&
+        /^★{1,5}☆{0,4}$/.test(parts[1]) && parts[1].length === 5) {
+        return {
+            seriesKana: '＠',
+            seriesPeriod: `${parts[0]}～${parts[0]}`,
+            seriesRating: parts[1],
+            seriesName: parts[2]
+        };
     }
-
-    return {
-        seriesKana: kana || '-',
-        seriesPeriod: period || '-',
-        seriesRating: rating || '-',
-        seriesName: remainingParts.join('_') || folderName
-    };
+    if (parts.length < 4) {
+        return { seriesKana: '', seriesPeriod: '', seriesRating: '', seriesName: parts.join('_') || text };
+    }
+    const kana = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/.test(parts[0]) ? (parts[0] === '@' ? '＠' : parts[0]) : '＠';
+    const period = /^\d{6}～\d{6}$/.test(parts[1]) ? parts[1] : '999999～999999';
+    const rating = /^★{1,5}☆{0,4}$/.test(parts[2]) && parts[2].length === 5 ? parts[2] : '★★★☆☆';
+    const name = parts.slice(3).join('_').trim();
+    return { seriesKana: kana, seriesPeriod: period, seriesRating: rating, seriesName: name };
 }
 
 // タイトル情報の動的パース関数
 function parseTitleInfo(baseFileName) {
-    const parts = baseFileName.split('_');
-    let kana = '';
-    let date = '';
-    let rating = '';
-    const remainingParts = [];
-
-    const kanaRegex = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/;
-    // const dateRegex = /^\d{4}(?:00|0[1-9]|1[0-2])$/;
-    const dateRegex = /^\d{6}$/;
-    const ratingRegex = /^[★☆]{5}$/;
-
-    for (let i = 0; i < parts.length; i++) {
-        const part = parts[i];
-        const isLast = (i === parts.length - 1);
-
-        if (!isLast) {
-            if (!kana && kanaRegex.test(part)) {
-                kana = part === '@' ? '＠' : part;
-                continue;
-            }
-            if (!date && dateRegex.test(part)) {
-                date = part;
-                continue;
-            }
-            if (!rating && ratingRegex.test(part)) {
-                rating = part;
-                continue;
-            }
-        }
-        remainingParts.push(part);
+    const text = String(baseFileName || '').trim();
+    const parts = text
+        ? text.split('_').map(part => part.trim()).filter(part => part && !/^\([^)]*\)$/.test(part))
+        : [];
+    if (parts.length === 3 &&
+        /^\d{6}$/.test(parts[0]) &&
+        /^★{1,5}☆{0,4}$/.test(parts[1]) && parts[1].length === 5) {
+        return {
+            titleKana: '＠',
+            titleDate: parts[0],
+            titleRating: parts[1],
+            titleName: parts[2]
+        };
     }
-
-    return {
-        titleKana: kana || '-',
-        titleDate: date || '-',
-        titleRating: rating || '-',
-        titleName: remainingParts.join('_') || baseFileName
-    };
+    if (parts.length < 4) {
+        return { titleKana: '', titleDate: '', titleRating: '', titleName: parts.join('_') || text };
+    }
+    const kana = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/.test(parts[0]) ? (parts[0] === '@' ? '＠' : parts[0]) : '＠';
+    const date = /^\d{6}$/.test(parts[1]) ? parts[1] : '999999';
+    const rating = /^★{1,5}☆{0,4}$/.test(parts[2]) && parts[2].length === 5 ? parts[2] : '★★★☆☆';
+    const name = parts.slice(3).join('_').trim();
+    return { titleKana: kana, titleDate: date, titleRating: rating, titleName: name };
 }
 
 

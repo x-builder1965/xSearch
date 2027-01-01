@@ -406,19 +406,28 @@ function joinCompareParts(...parts) {
         .join('_');
 }
 
-function splitCompareMetaEntry(rawValue, fallbackName = '') {
+function splitCompareMetaEntry(rawValue, fallbackName = '', mode = 'series') {
     const cleanedFallback = sanitizeCompareDisplayValue(fallbackName);
     const text = sanitizeCompareDisplayValue(rawValue);
     if (!text) {
         return { kana: '', periodOrDate: '', rating: '', name: cleanedFallback, raw: '' };
     }
-    const [kana = '', periodOrDate = '', rating = '', ...nameParts] = text.split('_');
-    const joinedName = sanitizeCompareDisplayValue(nameParts.join('_'));
-    const name = joinedName || cleanedFallback;
+    const parts = text.split('_');
+    if (parts.length < 4) {
+        return { kana: '', periodOrDate: '', rating: '', name: text, raw: text };
+    }
+    const kana = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/.test(parts[0])
+        ? (parts[0] === '@' ? '＠' : parts[0])
+        : '＠';
+    const periodOrDate = mode === 'series'
+        ? (/^\d{6}～\d{6}$/.test(parts[1]) ? parts[1] : '999999～999999')
+        : (/^\d{6}$/.test(parts[1]) ? parts[1] : '999999');
+    const rating = /^★{1,5}☆{0,4}$/.test(parts[2]) && parts[2].length === 5 ? parts[2] : '★★★☆☆';
+    const name = sanitizeCompareDisplayValue(parts.slice(3).join('_')) || cleanedFallback;
     return {
-        kana: sanitizeCompareDisplayValue(kana),
-        periodOrDate: sanitizeCompareDisplayValue(periodOrDate),
-        rating: sanitizeCompareDisplayValue(rating),
+        kana,
+        periodOrDate,
+        rating,
         name,
         raw: text
     };
@@ -445,7 +454,7 @@ function extractListViewerCandidateMeta(row, mode) {
         };
     }
 
-    const parsed = splitCompareMetaEntry(row.title, '');
+    const parsed = splitCompareMetaEntry(row.title, '', 'title');
     const kana = sanitizeCompareDisplayValue(row.titleKana ?? row.kana ?? parsed.kana);
     const periodOrDate = sanitizeCompareDisplayValue(row.titleDate ?? row.date ?? row.yearMonth ?? parsed.periodOrDate);
     const rating = sanitizeCompareDisplayValue(row.titleRating ?? row.rating ?? parsed.rating);
@@ -807,7 +816,7 @@ async function buildConfirmPlansFromResults(rootDir, items, readEntriesFn) {
 
         if (!grouped.has(playlistKey)) {
             const seriesMeta = splitCompareMetaEntry(sanitizedSeries, row.folder || '');
-            const titleMeta = splitCompareMetaEntry(sanitizedTitle, '');
+            const titleMeta = splitCompareMetaEntry(sanitizedTitle, '', 'title');
             grouped.set(playlistKey, {
                 playlistPath,
                 category: String(row.category ?? '').trim(),
@@ -1189,16 +1198,16 @@ function openPlaylistUpdateDialog() {
         operationInput.classList.toggle('playlist-update-operation-delete', item.operation === '削除');
         $('playlist-update-category').value = item.category;
         $('playlist-update-folder').value = item.folder;
-        const [seriesKana, seriesPeriod, seriesRating, ...seriesNameParts] = cleanSeries.split('_');
-        $('playlist-update-series-kana').value = sanitizeCompareDisplayValue(seriesKana);
-        $('playlist-update-series-period').value = sanitizeCompareDisplayValue(seriesPeriod);
-        $('playlist-update-series-rating').value = sanitizeCompareDisplayValue(seriesRating);
-        $('playlist-update-series-name').value = sanitizeCompareDisplayValue(seriesNameParts.join('_')) || item.folder;
-        const [titleKana, titleDate, titleRating, ...titleNameParts] = cleanTitle.split('_');
-        $('playlist-update-title-kana').value = sanitizeCompareDisplayValue(titleKana) || sanitizeCompareDisplayValue(seriesKana);
-        $('playlist-update-title-date').value = sanitizeCompareDisplayValue(titleDate);
-        $('playlist-update-title-rating').value = sanitizeCompareDisplayValue(titleRating);
-        $('playlist-update-title-name').value = sanitizeCompareDisplayValue(titleNameParts.join('_'));
+        const seriesMeta = splitCompareMetaEntry(cleanSeries, item.folder || '', 'series');
+        $('playlist-update-series-kana').value = seriesMeta.kana;
+        $('playlist-update-series-period').value = seriesMeta.periodOrDate;
+        $('playlist-update-series-rating').value = seriesMeta.rating;
+        $('playlist-update-series-name').value = seriesMeta.name;
+        const titleMeta = splitCompareMetaEntry(cleanTitle, '', 'title');
+        $('playlist-update-title-kana').value = titleMeta.kana;
+        $('playlist-update-title-date').value = titleMeta.periodOrDate;
+        $('playlist-update-title-rating').value = titleMeta.rating;
+        $('playlist-update-title-name').value = titleMeta.name;
         $('playlist-update-media-path').value = item.media;
     }
 
@@ -1654,31 +1663,61 @@ function openPlaylistUpdateDialog() {
         if (!raw) {
             return { kana: '', code: '', rating: '', name: cleanFallback };
         }
-        const [kana = '', code = '', rating = '', ...nameParts] = raw.split('_');
+        const parts = raw.split('_');
+        if (parts.length < 4) {
+            return { kana: '', code: '', rating: '', name: raw };
+        }
+        const kana = /^[あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん＠@]$/.test(parts[0])
+            ? (parts[0] === '@' ? '＠' : parts[0])
+            : '＠';
+        const code = cleanFallback
+            ? (/^\d{6}～\d{6}$/.test(parts[1]) ? parts[1] : '999999～999999')
+            : (/^\d{6}$/.test(parts[1]) ? parts[1] : '999999');
+        const rating = /^★{1,5}☆{0,4}$/.test(parts[2]) && parts[2].length === 5 ? parts[2] : '★★★☆☆';
         return {
-            kana: sanitizeCompareDisplayValue(kana),
-            code: sanitizeCompareDisplayValue(code),
-            rating: sanitizeCompareDisplayValue(rating),
-            name: sanitizeCompareDisplayValue(nameParts.join('_')) || cleanFallback
+            kana,
+            code,
+            rating,
+            name: sanitizeCompareDisplayValue(parts.slice(3).join('_')) || cleanFallback
         };
     };
 
     const parseMediaFolderElements = (mediaPath) => {
         const folderPart = getFolderPartForAutoEdit(mediaPath);
         const leafName = getLeafFolderName(folderPart);
-        const cleaned = leafName.replace(/^\([^)]*\)_/, '');
-        const parts = cleaned.split('_');
+        const parts = leafName
+            .split('_')
+            .map(part => part.trim())
+            .filter(part => part && !/^\([^)]*\)$/.test(part));
+        const cleaned = parts.join('_');
 
-        const rawKana = (parts[0] ?? '').trim();
-        const rawCode = (parts[1] ?? '').trim();
-        const rawRating = (parts[2] ?? '').trim();
-        const rawName = sanitizeCompareDisplayValue(parts.slice(3).join('_').trim().replace(/^\(..\)_/, '').trim());
+        if (parts.length === 3) {
+            const rawCode = parts[0];
+            const rawRating = parts[1];
+            if (isValidSixDigitBlock(rawCode) && isValidRatingBlock(rawRating)) {
+                return {
+                    kana: '＠',
+                    period: `${rawCode}～${rawCode}`,
+                    yearMonth: rawCode,
+                    rating: rawRating,
+                    name: sanitizeCompareDisplayValue(parts[2])
+                };
+            }
+        }
 
+        if (parts.length < 4) {
+            return { kana: '', period: '', yearMonth: '', rating: '', name: sanitizeCompareDisplayValue(cleaned) };
+        }
+
+        const rawKana = parts[0];
+        const rawCode = parts[1];
+        const rawRating = parts[2];
+        const rawName = sanitizeCompareDisplayValue(parts.slice(3).join('_'));
         return {
-            kana: isValidKanaBlock(rawKana) ? rawKana : '',
-            period: isValidSixDigitBlock(rawCode) ? `${rawCode}～${rawCode}` : '',
-            yearMonth: isValidSixDigitBlock(rawCode) ? rawCode : '',
-            rating: isValidRatingBlock(rawRating) ? rawRating : '',
+            kana: isValidKanaBlock(rawKana) ? rawKana : '＠',
+            period: isValidSixDigitBlock(rawCode) ? `${rawCode}～${rawCode}` : '999999～999999',
+            yearMonth: isValidSixDigitBlock(rawCode) ? rawCode : '999999',
+            rating: isValidRatingBlock(rawRating) ? rawRating : '★★★☆☆',
             name: rawName
         };
     };
@@ -1772,6 +1811,11 @@ function openPlaylistUpdateDialog() {
         }
 
         try {
+            await new Promise(resolve => {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(resolve);
+                });
+            });
             const matchedPlaylist = await findPlaylistMatchByMediaDir(mediaPath);
             if (matchedPlaylist) {
                 setEditFieldsFromAutoValues(matchedPlaylist);
@@ -2293,31 +2337,37 @@ $('playlist-update-compare').addEventListener('click', async () => {
             : String(mediaPath || '').replace(/[\\/][^\\/]*$/, '');
         const segments = folderPart.split(/[\\/]/).filter(Boolean);
         const lastFolderRaw = segments.at(-1) || '';
+        const parts = lastFolderRaw
+            .split('_')
+            .map(part => part.trim())
+            .filter(part => part && !/^\([^)]*\)$/.test(part));
 
-        const cleaned = lastFolderRaw.replace(/^\([^)]*\)_/, '');
-        const parts = cleaned.split('_');
-
-        const block1 = (parts[0] ?? '').trim();
-        const block2 = (parts[1] ?? '').trim();
-        const block3 = (parts[2] ?? '').trim();
-        const block4Plus = parts.length > 3 ? sanitizeCompareDisplayValue(parts.slice(3).join('_').trim()) : '';
-
-        const isKanaOrAt = /^[あ-ん＠]$/.test(block1);
-        const isSixDigits = /^\d{6}$/.test(block2);
-        const isRating = /^★{0,5}☆{0,5}$/.test(block3) && (block3.length === 5) &&
-            ['★☆☆☆☆', '★★☆☆☆', '★★★☆☆', '★★★★☆', '★★★★★'].includes(block3);
-
-        const kana = isKanaOrAt ? block1 : '';
-        const period = isSixDigits ? `${block2}～${block2}` : '';
-        const yearMonth = isSixDigits ? block2 : '';
-        const rating = isRating ? block3 : '';
-
+        if (parts.length === 3 &&
+            /^\d{6}$/.test(parts[0]) &&
+            /^★{1,5}☆{0,4}$/.test(parts[1]) && parts[1].length === 5) {
+            return {
+                kana: '＠',
+                period: `${parts[0]}～${parts[0]}`,
+                yearMonth: parts[0],
+                rating: parts[1],
+                name: sanitizeCompareDisplayValue(parts[2])
+            };
+        }
+        if (parts.length < 4) {
+            return {
+                kana: '',
+                period: '',
+                yearMonth: '',
+                rating: '',
+                name: sanitizeCompareDisplayValue(parts.join('_'))
+            };
+        }
         return {
-            kana,
-            period,
-            yearMonth,
-            rating,
-            name: block4Plus
+            kana: /^[あ-ん＠]$/.test(parts[0]) ? parts[0] : '＠',
+            period: /^\d{6}$/.test(parts[1]) ? `${parts[1]}～${parts[1]}` : '999999～999999',
+            yearMonth: /^\d{6}$/.test(parts[1]) ? parts[1] : '999999',
+            rating: /^★{1,5}☆{0,4}$/.test(parts[2]) && parts[2].length === 5 ? parts[2] : '★★★☆☆',
+            name: sanitizeCompareDisplayValue(parts.slice(3).join('_'))
         };
     }
 
@@ -2342,11 +2392,16 @@ $('playlist-update-compare').addEventListener('click', async () => {
         if (autoEditBtn) autoEditBtn.disabled = true;
         if (statusEl) statusEl.textContent = `自動編集中...（対象: ${targetItems.length}件）`;
         if (typeof hideToast === 'function') hideToast();
-        if (typeof showToast === 'function') showToast('自動編集中...', 'info', 0);
+        if (typeof showToast === 'function') showToast(`自動編集中...（対象: ${targetItems.length}件）`, 'info', 0);
 
         let updatedCount = 0;
 
         try {
+            await new Promise(resolve => {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(resolve);
+                });
+            });
             await runWithBusyCursor(async () => {
                 for (const item of targetItems) {
                     const mediaPath = (item.media ?? '').trim();
@@ -2588,7 +2643,7 @@ $('playlist-update-compare').addEventListener('click', async () => {
             const candidatePath = resolveConfirmResultPlaylistPath(rootDir, row);
             if (!candidatePath) continue;
             const seriesMeta = splitCompareMetaEntry(row.series, row.folder || '');
-            const titleMeta = splitCompareMetaEntry(row.title, '');
+            const titleMeta = splitCompareMetaEntry(row.title, '', 'title');
             registerMeta(candidatePath, {
                 category: row.category || '',
                 seriesKana: row.seriesKana || row.kana || seriesMeta.kana,
