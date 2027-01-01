@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.17.0';
+ * version   = 'Ver3.18.0';
  * --------------------------------------------------------------------- */
 :root {
     --playlist-update-bg: #2d2d2d;
@@ -212,14 +212,20 @@
     padding: 0;
     text-align: center;
 }
-/* 比較結果の末尾3列（複写・貼付・取消） */
-.playlist-update-result-list th:nth-last-child(-n+3),
-.playlist-update-result-list td:nth-last-child(-n+3) {
+/* 比較結果の末尾4列（複写・貼付・自動編集・取消） */
+.playlist-update-result-list th:nth-last-child(-n+4),
+.playlist-update-result-list td:nth-last-child(-n+4) {
     width: var(--playlist-update-action-col-width);
     min-width: var(--playlist-update-action-col-width);
     max-width: var(--playlist-update-action-col-width);
     padding: 0;
     text-align: center;
+}
+.playlist-update-result-list th:nth-child(10),
+.playlist-update-result-list td:nth-child(10) {
+    width: 8em;
+    min-width: 8em;
+    max-width: 8em;
 }
 .playlist-update-result-list th:nth-child(2),
 .playlist-update-result-list td:nth-child(2) {
@@ -412,10 +418,10 @@
     grid-template-columns: 4.5em 15.5em minmax(260px, 1fr) 3em;
 }
 .playlist-update-series-row {
-    grid-template-columns: 4em 8.5em 7.5em minmax(220px, 1fr) 3em;
+    grid-template-columns: 4em 8.5em 7.5em minmax(260px, 1fr) 1em;
 }
 .playlist-update-title-row {
-    grid-template-columns: 4em 8.5em 7.5em minmax(220px, 1fr) 3em;
+    grid-template-columns: 4em 8.5em 7.5em minmax(260px, 1fr) 1em;
 }
 .playlist-update-content-panel {
     grid-template-columns: 1fr;

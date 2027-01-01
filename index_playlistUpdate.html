@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.13.0';
+ version   = 'Ver3.18.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-update-template">
     <div class="playlist-update-header">
@@ -34,7 +34,7 @@
                 <div class="playlist-update-media-actions">
                     <button id="playlist-update-media-up" type="button" title="選択行を上へ">🔼 行移動</button>
                     <button id="playlist-update-media-down" type="button" title="選択行を下へ">🔽 行移動</button>
-                    <button id="playlist-update-media-add" type="button" title="行を追加">＋ 行追加</button>
+                    <button id="playlist-update-media-add" type="button" title="行を追加">➕ 行追加</button>
                 </div>
                 <div class="playlist-update-media-edit">
                     <input id="playlist-update-media-category" type="text" aria-label="分類" placeholder="分類">
@@ -60,6 +60,7 @@
                             <th>メディア</th>
                             <th>複写</th>
                             <th>貼付</th>
+                            <th><button id="playlist-update-auto-edit" type="button" title="自動編集" aria-label="自動編集">📝</button></th>
                             <th><button id="playlist-update-result-cancel-all" type="button" title="全行取消" aria-label="全行取消">↩️</button></th>
                         </tr>
                     </thead>
@@ -81,7 +82,6 @@
                     <input id="playlist-update-series-period" type="text" aria-label="シリーズ放映期間" placeholder="放映期間">
                     <input id="playlist-update-series-rating" type="text" aria-label="シリーズ評価" placeholder="評価">
                     <input id="playlist-update-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
-                    <button id="playlist-update-series-auto" type="button" title="自動編集">📝</button>
                 </div>
                 <div class="playlist-update-edit-panel playlist-update-title-row">
                     <input id="playlist-update-title-kana" type="text" aria-label="タイトル50音" placeholder="50音">
@@ -101,7 +101,6 @@
     </div>
     <div class="playlist-update-actions">
         <button id="playlist-update-compare" type="button">↔️ 比較</button>
-        <button id="playlist-update-auto-edit" type="button">📝 自動編集</button>
         <button id="playlist-update-sort" type="button">↕️ 並替</button>
         <button id="playlist-update-apply" type="button">✅ 確定</button>
         <button id="playlist-update-cancel" type="button">❌ 閉じる</button>

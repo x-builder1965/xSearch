@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.17.0';
+// version   = 'Ver3.18.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -1292,6 +1292,7 @@ function openPlaylistUpdateDialog() {
                 <td></td>
                 <td><button type="button" class="playlist-update-copy-btn" title="複写" aria-label="複写">➡️</button></td>
                 <td><button type="button" class="playlist-update-paste-btn" title="貼付" aria-label="貼付">⬅️</button></td>
+                <td><button type="button" class="playlist-update-series-auto" title="自動編集" aria-label="自動編集">📝</button></td>
                 <td><button type="button" class="playlist-update-cancel-btn" title="取消" aria-label="取消">↩️</button></td>`;
 
             const cells = tr.querySelectorAll('td');
@@ -1365,6 +1366,27 @@ function openPlaylistUpdateDialog() {
                 const statusEl = $('playlist-update-status-message');
                 statusEl.textContent = '退避した分類・フォルダ・シリーズ・タイトルを貼り付けました。';
                 statusEl.classList.remove('has-error');
+            });
+
+            tr.querySelector('.playlist-update-series-auto').addEventListener('click', () => {
+                if (item.operation === '削除') {
+                    const statusEl = $('playlist-update-status-message');
+                    if (statusEl) {
+                        statusEl.textContent = '削除行は編集不可';
+                        statusEl.classList.remove('has-error');
+                    }
+                    if (typeof hideToast === 'function') hideToast();
+                    if (typeof showToast === 'function') {
+                        showToast('削除行は編集不可', 'warning', 6000);
+                    }
+                    return;
+                }
+                resultItems.forEach(row => row.active = false);
+                item.active = true;
+                renderResultRows();
+                applyResultToEdit(item);
+                const autoBtn = resultRows.querySelector('tr.active .playlist-update-series-auto');
+                runSeriesAutoEdit(autoBtn);
             });
 
             tr.querySelector('.playlist-update-cancel-btn').addEventListener('click', () => {
@@ -1789,8 +1811,7 @@ function openPlaylistUpdateDialog() {
         $('playlist-update-title-name').value = values.J;
     };
 
-    $('playlist-update-series-auto').addEventListener('click', async () => {
-        const autoBtn = $('playlist-update-series-auto');
+    const runSeriesAutoEdit = async (autoBtn) => {
         const activeItem = resultItems.find(row => row.active);
         const mediaPath = ($('playlist-update-media-path').value || activeItem?.media || '').trim();
         const statusEl = $('playlist-update-status-message');
@@ -1852,7 +1873,7 @@ function openPlaylistUpdateDialog() {
         } finally {
             if (autoBtn) autoBtn.disabled = false;
         }
-    });
+    };
 
     $('playlist-update-select-all').addEventListener('change', event => {
         resultItems.forEach(item => item.selected = event.target.checked);
