@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.18.0';
+// version   = 'Ver3.19.0';
 // ---------------------------------------------------------------------
 const PLAYLIST_UPDATE_STORAGE_KEYS = Object.freeze({
     geometry: 'playlist_update_dialog_geometry',
@@ -1544,8 +1544,8 @@ function openPlaylistUpdateDialog() {
 
         let insertedIndex;
         if (activeIndex >= 0) {
-            mediaItems.splice(activeIndex, 0, newItem);
-            insertedIndex = activeIndex;
+            insertedIndex = activeIndex + 1;
+            mediaItems.splice(insertedIndex, 0, newItem);
         } else {
             mediaItems.push(newItem);
             insertedIndex = mediaItems.length - 1;
