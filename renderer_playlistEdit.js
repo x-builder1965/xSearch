@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.23.0';
+// version   = 'Ver3.24.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -23,6 +23,15 @@ function basenameWindows(value) {
     const normalized = String(value || '').replace(/[\/]+/g, '\\');
     const parts = normalized.split('\\').filter(Boolean);
     return parts.length ? parts[parts.length - 1] : '';
+}
+
+function getPlaylistEditTitleDateFromFileName(filePath) {
+    const fileName = basenameWindows(filePath);
+    const baseName = fileName.replace(/\.amppl$/i, '');
+    const blocks = baseName.split('_');
+    if (blocks.length < 4) return '';
+    const dateBlock = blocks[1] || '';
+    return /^\d{6}$/.test(dateBlock) ? dateBlock : '';
 }
 
 function isValidWindowsName(value) {
@@ -486,7 +495,12 @@ function setupPlaylistEditTitleListResizer(box) {
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'horizontal');
     handle.setAttribute('aria-label', 'タイトルリスト高さ調整');
-    fieldset.appendChild(handle);
+    const titleActions = fieldset.querySelector('.playlist-edit-title-actions');
+    if (titleActions) {
+        fieldset.insertBefore(handle, titleActions);
+    } else {
+        fieldset.appendChild(handle);
+    }
 
     let dragState = null;
 
@@ -551,6 +565,7 @@ function setupPlaylistEditContentSection(box, helpers) {
     let loadSeq = 0;
     let currentLoadPromise = Promise.resolve();
     const entriesCache = new Map();
+    const draftCacheKey = '__playlist_edit_draft__';
 
     const normalizeMediaPath = value => String(value || '').replace(/[\/]+/g, '\\').trim();
     const normalizeCacheKey = value => normalizeMediaPath(value).toLowerCase();
@@ -561,8 +576,7 @@ function setupPlaylistEditContentSection(box, helpers) {
     }));
 
     const saveCurrentToCache = () => {
-        const key = normalizeCacheKey(currentPlaylistPath);
-        if (!key) return;
+        const key = normalizeCacheKey(currentPlaylistPath) || draftCacheKey;
         entriesCache.set(key, cloneEntries(entries));
     };
 
@@ -719,7 +733,6 @@ function setupPlaylistEditContentSection(box, helpers) {
     };
 
     const onAddFolder = async () => {
-        if (!currentPlaylistPath) return;
         const selectedDir = await window.api?.openDirectory?.();
         if (!selectedDir) return;
         const collected = typeof window.api?.collectMediaFiles === 'function'
@@ -731,7 +744,6 @@ function setupPlaylistEditContentSection(box, helpers) {
     };
 
     const onAddFiles = async () => {
-        if (!currentPlaylistPath) return;
         const picker = typeof window.api?.openFiles === 'function'
             ? window.api.openFiles
             : window.api?.openMediaFiles;
@@ -768,13 +780,13 @@ function setupPlaylistEditContentSection(box, helpers) {
         hasCachedEntries: playlistPath => {
             const targetKey = playlistPath
                 ? normalizeCacheKey(playlistPath)
-                : normalizeCacheKey(currentPlaylistPath);
+                : (normalizeCacheKey(currentPlaylistPath) || draftCacheKey);
             return Boolean(targetKey && entriesCache.has(targetKey));
         },
         getEntries: playlistPath => {
             const targetKey = playlistPath
                 ? normalizeCacheKey(playlistPath)
-                : normalizeCacheKey(currentPlaylistPath);
+                : (normalizeCacheKey(currentPlaylistPath) || draftCacheKey);
             if (entriesCache.has(targetKey)) {
                 return entriesCache.get(targetKey).map(entry => entry.path);
             }
@@ -1135,12 +1147,14 @@ function openPlaylistEditDialog() {
             input.classList.toggle('playlist-edit-selected', Boolean(input.value.trim()));
         });
         updateActiveTitlePreview();
-        void contentSection.loadForPlaylist(row.oldPath, row.item?.entries, options);
+        const playlistKey = row.oldPath || row.draftKey || '';
+        void contentSection.loadForPlaylist(playlistKey, row.item?.entries, options);
     }
 
     function updateAllTitlePreviews() {
         titleRows.forEach((row, index) => {
             const targetPath = getTitleTargetPath(row);
+            row.sortDate = getPlaylistEditTitleDateFromFileName(targetPath);
             if (!row.changeManuallySet) {
                 row.changeChecked = !row.deleteChecked &&
                     row.oldPath.toLowerCase() !== targetPath.toLowerCase();
@@ -1150,10 +1164,12 @@ function openPlaylistEditDialog() {
             const changeCheckbox = titleRow.querySelector('input[data-operation="change"]');
             const deleteCheckbox = titleRow.querySelector('input[data-operation="delete"]');
             const fileNameCell = titleRow.querySelector('.playlist-edit-title-file-name');
+            const dateCell = titleRow.querySelector('.playlist-edit-title-date-hidden');
             const episodeCountCell = titleRow.querySelector('.playlist-edit-title-episode-count');
             if (changeCheckbox) changeCheckbox.checked = row.changeChecked;
             if (deleteCheckbox) deleteCheckbox.checked = row.deleteChecked;
             if (fileNameCell) fileNameCell.textContent = basenameWindows(targetPath);
+            if (dateCell) dateCell.textContent = row.sortDate;
             if (episodeCountCell) episodeCountCell.textContent = String(row.episodeCount);
         });
         updateAllTitleOperationCheckboxes();
@@ -1219,12 +1235,15 @@ function openPlaylistEditDialog() {
             tr.innerHTML =
                 '<td><input type="checkbox" data-index="' + index + '" data-operation="change" aria-label="変更"></td>' +
                 '<td><input type="checkbox" data-index="' + index + '" data-operation="delete" aria-label="削除"></td>' +
+                '<td class="playlist-edit-title-date-hidden"></td>' +
                 '<td></td>' +
                 '<td class="playlist-edit-title-episode-count"></td>' +
                 '<td><button type="button" title="初期値に戻す">↩️</button></td>';
-            tr.children[2].className = 'playlist-edit-title-file-name';
-            tr.children[2].textContent = basenameWindows(getTitleTargetPath(row));
-            tr.children[3].textContent = String(row.episodeCount);
+            row.sortDate = getPlaylistEditTitleDateFromFileName(getTitleTargetPath(row));
+            tr.children[2].textContent = row.sortDate;
+            tr.children[3].className = 'playlist-edit-title-file-name';
+            tr.children[3].textContent = basenameWindows(getTitleTargetPath(row));
+            tr.children[4].textContent = String(row.episodeCount);
             const changeCheckbox = tr.querySelector('input[data-operation="change"]');
             const deleteCheckbox = tr.querySelector('input[data-operation="delete"]');
             changeCheckbox.checked = row.changeChecked;
@@ -1301,6 +1320,132 @@ function openPlaylistEditDialog() {
     }
 
     renderTitleRowsTable();
+
+    const addTitleRowButton = $('#playlist-edit-title-add');
+    const sortTitleRowsButton = $('#playlist-edit-title-sort');
+    let titleSortAscending = true;
+    let draftSequence = 0;
+
+    addTitleRowButton?.addEventListener('click', () => {
+        clearValidationError('selection');
+        const newItem = {
+            titleKana: '',
+            titleDate: '',
+            titleRating: '',
+            titleName: '',
+            entries: []
+        };
+        const newRow = {
+            item: newItem,
+            oldPath: '',
+            draftKey: `__playlist_edit_draft_${++draftSequence}__`,
+            initialEpisodeCount: 0,
+            episodeCount: 0,
+            changeChecked: true,
+            changeManuallySet: true,
+            contentChanged: false,
+            deleteChecked: false,
+            target: {
+                kana: '',
+                date: '',
+                rating: '',
+                name: ''
+            }
+        };
+        const activeIndex = activeTitleRow ? titleRows.indexOf(activeTitleRow) : -1;
+        const insertIndex = activeIndex >= 0 ? activeIndex + 1 : titleRows.length;
+        titleRows.splice(insertIndex, 0, newRow);
+        renderTitleRowsTable();
+        titleRowsBody.querySelectorAll('tr').forEach((tr, index) => {
+            tr.classList.toggle('active', index === insertIndex);
+        });
+        setActiveTitleRow(newRow);
+        updateAllTitlePreviews();
+        validateRelatedChecks();
+        titleNameInput.focus();
+    });
+
+    sortTitleRowsButton?.addEventListener('click', () => {
+        titleRows.sort((left, right) => {
+            const leftDate = getPlaylistEditTitleDateFromFileName(getTitleTargetPath(left));
+            const rightDate = getPlaylistEditTitleDateFromFileName(getTitleTargetPath(right));
+            const dateCmp = leftDate.localeCompare(rightDate, 'ja', {
+                numeric: true,
+                sensitivity: 'base'
+            });
+            if (dateCmp !== 0) return titleSortAscending ? dateCmp : -dateCmp;
+
+            const leftFile = basenameWindows(getTitleTargetPath(left));
+            const rightFile = basenameWindows(getTitleTargetPath(right));
+            const fileCmp = leftFile.localeCompare(rightFile, 'ja', {
+                numeric: true,
+                sensitivity: 'base'
+            });
+            return titleSortAscending ? fileCmp : -fileCmp;
+        });
+        titleSortAscending = !titleSortAscending;
+        renderTitleRowsTable();
+        titleRowsBody.querySelectorAll('tr').forEach(tr => {
+            tr.classList.remove('active');
+        });
+        if (activeTitleRow) {
+            const activeIndex = titleRows.indexOf(activeTitleRow);
+            if (activeIndex >= 0) {
+                titleRowsBody.querySelector(`tr[data-index="${activeIndex}"]`)?.classList.add('active');
+            }
+        }
+        updateAllTitlePreviews();
+    });
+
+    $('#playlist-edit-new')?.addEventListener('click', () => {
+        validationErrors.clear();
+        statusField = '';
+        statusMessage.textContent = '';
+        statusMessage.classList.remove('has-error');
+        statusMessage.classList.remove('has-warning');
+
+        const seriesInputs = [
+            categoryInput,
+            folderInput,
+            seriesKanaInput,
+            seriesPeriodInput,
+            seriesRatingInput,
+            seriesNameInput
+        ];
+        const titleInputs = [
+            titleKanaInput,
+            titleDateInput,
+            titleRatingInput,
+            titleNameInput
+        ];
+        for (const input of [...seriesInputs, ...titleInputs]) {
+            input.value = '';
+            input.classList.remove('playlist-edit-selected');
+            input.classList.remove('playlist-edit-invalid');
+            input.setAttribute('aria-invalid', 'false');
+        }
+
+        initialSeriesValues.category = '';
+        initialSeriesValues.folder = '';
+        initialSeriesValues.kana = '';
+        initialSeriesValues.period = '';
+        initialSeriesValues.rating = '';
+        initialSeriesValues.name = '';
+
+        activeTitleRow = null;
+        titleRows.splice(0, titleRows.length);
+        renderTitleRowsTable();
+        updateAllTitleOperationCheckboxes();
+        oldPathInput.value = '';
+        newPathInput.value = '';
+        oldEpisodeCountInput.value = '';
+        newEpisodeCountInput.value = '';
+        contentSection.clearCache();
+        void contentSection.loadForPlaylist('', []);
+        titleSortAscending = true;
+        validateRelatedChecks();
+        categoryInput.focus();
+    });
 
     const resetAllTitleRowsHeader = box.querySelector('.playlist-edit-title-list thead th:last-child');
     const resetAllTitleRowsButton = $('#playlist-edit-reset-all');
@@ -1477,7 +1622,9 @@ function openPlaylistEditDialog() {
         const changeRows = titleRows.filter(row =>
             !row.deleteChecked && (row.changeChecked || row.contentChanged)
         );
-        const deleteRows = titleRows.filter(row => row.deleteChecked);
+        const existingChangeRows = changeRows.filter(row => row.oldPath);
+        const newChangeRows = changeRows.filter(row => !row.oldPath);
+        const deleteRows = titleRows.filter(row => row.deleteChecked && row.oldPath);
         const selectedRows = titleRows.filter(row =>
             row.changeChecked || row.contentChanged || row.deleteChecked
         );
@@ -1549,8 +1696,8 @@ function openPlaylistEditDialog() {
             const writtenEntryMeta = new Map();
             const completedWriteKeys = new Set();
 
-            if (changeRows.length) {
-                const operations = changeRows.map(row => ({
+            if (existingChangeRows.length) {
+                const operations = existingChangeRows.map(row => ({
                     oldPath: row.oldPath,
                     newPath: getTitleTargetPath(row)
                 }));
@@ -1571,7 +1718,7 @@ function openPlaylistEditDialog() {
                     return;
                 }
 
-                for (const row of changeRows) {
+                for (const row of existingChangeRows) {
                     const oldKey = toPathKey(row.oldPath);
                     const newPath = getTitleTargetPath(row);
                     const newKey = toPathKey(newPath);
@@ -1588,7 +1735,8 @@ function openPlaylistEditDialog() {
                             writeResult = await window.api.writePlaylistEntries({
                                 rootDir: appState.selectedDir,
                                 filePath: newPath,
-                                entries: entriesToWrite
+                                entries: entriesToWrite,
+                                merge: true
                             });
                         } catch (error) {
                             if (typeof hideToast === 'function') hideToast();
@@ -1637,6 +1785,55 @@ function openPlaylistEditDialog() {
                 }
             }
 
+            for (const row of newChangeRows) {
+                const newPath = getTitleTargetPath(row);
+                const newKey = toPathKey(newPath);
+                const entriesToWrite = typeof contentSection?.getEntries === 'function'
+                    ? contentSection.getEntries(row.draftKey)
+                    : [];
+                let writeResult;
+                try {
+                    writeResult = await window.api.writePlaylistEntries({
+                        rootDir: appState.selectedDir,
+                        filePath: newPath,
+                        entries: entriesToWrite,
+                        merge: true
+                    });
+                } catch (error) {
+                    if (typeof hideToast === 'function') hideToast();
+                    reportValidationError(
+                        'operation',
+                        error?.message || `プレイリストの新規作成に失敗しました: ${newPath}`
+                    );
+                    return;
+                }
+                if (!writeResult?.success) {
+                    if (typeof hideToast === 'function') hideToast();
+                    reportValidationError(
+                        'operation',
+                        writeResult?.message || `プレイリストの新規作成に失敗しました: ${newPath}`
+                    );
+                    return;
+                }
+                const savedCount = Number.isFinite(Number(writeResult.count))
+                    ? Number(writeResult.count)
+                    : entriesToWrite.length;
+                const savedAtMs = Date.now();
+                const savedAtIso = new Date(savedAtMs).toISOString();
+                const meta = {
+                    count: savedCount,
+                    updatedAt: savedAtIso,
+                    modifiedAt: savedAtMs
+                };
+                changedPaths.set('', newPath);
+                writtenPaths.add(newKey);
+                writtenEntryMeta.set(newKey, meta);
+                completedWriteKeys.add(newKey);
+                row.oldPath = newPath;
+                row.initialEpisodeCount = savedCount;
+                row.episodeCount = savedCount;
+            }
+
             const deletedPaths = (deleteResult?.deleted && deleteResult.deleted.length)
                 ? deleteResult.deleted
                 : deleteRows.map(row => row.oldPath);
@@ -1651,6 +1848,7 @@ function openPlaylistEditDialog() {
             );
 
             for (const row of changeRows) {
+                if (!row.oldPath) continue;
                 const oldKey = toPathKey(row.oldPath);
                 const newPath = changedPaths.get(oldKey) || getTitleTargetPath(row);
                 const newKey = toPathKey(newPath);
@@ -1690,6 +1888,34 @@ function openPlaylistEditDialog() {
                         }
                     }
                 }
+            }
+
+            for (const row of newChangeRows) {
+                const newPath = row.oldPath || getTitleTargetPath(row);
+                const newFolderPath = newPath.replace(/[\\/][^\\/]+$/, '');
+                const newKey = toPathKey(newPath);
+                const entryMeta = writtenEntryMeta.get(newKey) || null;
+                const newItem = {
+                    category: targetSeries.category,
+                    folderName: targetSeries.folder || '-',
+                    folderPath: newFolderPath,
+                    filePath: newPath,
+                    playlistPath: newPath,
+                    seriesKana: kana || '-',
+                    seriesPeriod: period || '-',
+                    seriesRating: rating || '-',
+                    seriesName: seriesName || '-',
+                    titleKana: row.target.kana,
+                    titleDate: row.target.date,
+                    titleRating: row.target.rating,
+                    titleName: row.target.name,
+                    episodeCount: entryMeta ? entryMeta.count : row.episodeCount,
+                    playlistStatus: entryMeta ? 'OK' : 'BLANK',
+                    id: `${newFolderPath}__${newPath}`,
+                    isUpdated: true
+                };
+                appState.rawItems.push(newItem);
+                appState.items.push(newItem);
             }
 
             const selectedKey = toPathKey(appState.selectedPlaylistPath);

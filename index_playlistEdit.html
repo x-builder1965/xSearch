@@ -2,7 +2,7 @@
  copyright = 'Copyright © 2026- @x-builder, Japan';
  email     = 'x-builder@gmail.com';
  appName   = 'xSearch -プレイリスト検索-';
- version   = 'Ver3.14.0';
+ version   = 'Ver3.24.0';
  --------------------------------------------------------------------- -->
 <template id="playlist-edit-template">
     <div class="playlist-edit-header">
@@ -30,6 +30,7 @@
                         <input id="playlist-edit-series-name" type="text" aria-label="シリーズ" placeholder="シリーズ">
                         <button id="playlist-edit-series-reset" type="button" title="シリーズ編集を取り消す">↩️</button>
                     </div>
+                    <button id="playlist-edit-new" class="playlist-edit-new-button" type="button" title="新規">🆕 新規</button>
                 </div>
             </fieldset>
             <fieldset class="playlist-edit-fieldset playlist-edit-title-fieldset">
@@ -40,6 +41,7 @@
                             <tr>
                                 <th>変更<br><input id="playlist-edit-change-all" type="checkbox" title="変更を全選択/全解除" aria-label="変更を全選択/全解除"></th>
                                 <th>削除<br><input id="playlist-edit-delete-all" type="checkbox" title="削除を全選択/全解除" aria-label="削除を全選択/全解除"></th>
+                                <th class="playlist-edit-title-date-hidden">放映年月</th>
                                 <th>プレイリストファイル</th>
                                 <th>話数</th>
                                 <th>↩️</th>
@@ -47,6 +49,10 @@
                         </thead>
                         <tbody id="playlist-edit-title-rows"></tbody>
                     </table>
+                </div>
+                <div class="playlist-edit-title-actions">
+                    <button id="playlist-edit-title-add" type="button" title="行を追加">➕ 行追加</button>
+                    <button id="playlist-edit-title-sort" type="button" title="並替">↕️ 並替</button>
                 </div>
             </fieldset>
 

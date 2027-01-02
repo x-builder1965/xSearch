@@ -2,7 +2,7 @@
  * copyright = 'Copyright © 2026- @x-builder, Japan';
  * email     = 'x-builder@gmail.com';
  * appName   = 'xSearch -プレイリスト検索-';
- * version   = 'Ver3.20.0';
+ * version   = 'Ver3.24.0';
  * --------------------------------------------------------------------- */
 /* 🔲手動編集ダイアログ🔲 */
 :root {
@@ -178,6 +178,19 @@
 .playlist-edit-series-meta-row {
     grid-template-columns: 4.5em 8.5em 7.5em minmax(0, 1fr) 3em;
     align-items: stretch;
+}
+
+.playlist-edit-new-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    margin-top: 2px;
+    box-sizing: border-box;
+    cursor: pointer;
 }
 
 .playlist-edit-title-meta-row {
@@ -435,15 +448,19 @@
     background: var(--playlist-edit-list-bg);
 }
 
+.playlist-edit-title-date-hidden {
+    display: none;
+}
+
 /* 変更・削除・取消を漢字4文字幅に合わせる */
 .playlist-edit-title-list th:nth-child(1),
 .playlist-edit-title-list td:nth-child(1),
 .playlist-edit-title-list th:nth-child(2),
 .playlist-edit-title-list td:nth-child(2),
-.playlist-edit-title-list th:nth-child(4),
-.playlist-edit-title-list td:nth-child(4),
 .playlist-edit-title-list th:nth-child(5),
-.playlist-edit-title-list td:nth-child(5) {
+.playlist-edit-title-list td:nth-child(5),
+.playlist-edit-title-list th:nth-child(6),
+.playlist-edit-title-list td:nth-child(6) {
     width: 4em;
     min-width: 4em;
     max-width: 4em;
@@ -458,15 +475,15 @@
 .playlist-edit-title-list td:nth-child(1),
 .playlist-edit-title-list th:nth-child(2),
 .playlist-edit-title-list td:nth-child(2),
-.playlist-edit-title-list th:nth-child(4),
-.playlist-edit-title-list td:nth-child(4),
+.playlist-edit-title-list th:nth-child(5),
+.playlist-edit-title-list td:nth-child(5),
 .playlist-edit-title-list th:last-child,
 .playlist-edit-title-list td:last-child {
     text-align: center;
 }
 
-.playlist-edit-title-list th:nth-child(3),
-.playlist-edit-title-list td:nth-child(3) {
+.playlist-edit-title-list th:nth-child(4),
+.playlist-edit-title-list td:nth-child(4) {
     width: auto;
     white-space: nowrap;
 }
@@ -487,6 +504,25 @@
 
 .playlist-edit-title-list tr.active:hover td {
     background: var(--playlist-edit-list-selected-bg);
+}
+
+.playlist-edit-title-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.playlist-edit-title-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    cursor: pointer;
 }
 
 .playlist-edit-title-list button[title="初期値に戻す"],
@@ -549,7 +585,7 @@
 .playlist-edit-title-resize-handle {
     flex: 0 0 8px;
     height: 8px;
-    margin-top: 4px;
+    margin: 2px 0;
     border-radius: 4px;
     cursor: ns-resize;
     user-select: none;

@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.13.0';
+// version   = 'Ver3.24.0';
 // ---------------------------------------------------------------------
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const gotTheLock = app.requestSingleInstanceLock();     // 🔧 単一インスタンスロックの取得（重複起動の判定）
@@ -613,8 +613,9 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
 
     const moved = [];
     const rewritten = [];
+    const destinationBackups = new Map();
+    const mergedSources = [];
     try {
-        const destinationSet = new Set();
         for (const operation of operations) {
             const oldPath = normalizePlaylistPath(rootDir, operation.oldPath);
             const newPath = normalizePlaylistPath(rootDir, operation.newPath);
@@ -627,20 +628,7 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
             if (path.extname(newPath).toLowerCase() !== '.amppl') {
                 return { success: false, message: '変更後のファイルは .amppl である必要があります。' };
             }
-            const key = newPath.toLowerCase();
-            if (destinationSet.has(key)) {
-                return { success: false, message: '変更後パスが重複しています。' };
-            }
-            destinationSet.add(key);
             await fs.access(oldPath);
-            if (oldPath.toLowerCase() !== newPath.toLowerCase()) {
-                try {
-                    await fs.access(newPath);
-                    return { success: false, message: `変更先にファイルが既に存在します:\n${newPath}` };
-                } catch (error) {
-                    if (error.code !== 'ENOENT') throw error;
-                }
-            }
         }
 
         for (const operation of operations) {
@@ -651,12 +639,38 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
             const originalContent = await fs.readFile(oldPath, 'utf-8');
             const newContent = rewritePlaylistRelativePaths(originalContent, oldPath, newPath);
             await fs.mkdir(path.dirname(newPath), { recursive: true });
-            await fs.rename(oldPath, newPath);
-            moved.push({ oldPath, newPath });
 
-            if (newContent !== originalContent) {
-                await fs.writeFile(newPath, newContent, 'utf-8');
-                rewritten.push({ oldPath, newPath, originalContent });
+            try {
+                await fs.access(newPath);
+                const destinationKey = newPath.toLowerCase();
+                if (!destinationBackups.has(destinationKey)) {
+                    destinationBackups.set(destinationKey, {
+                        path: newPath,
+                        content: await fs.readFile(newPath, 'utf-8')
+                    });
+                }
+
+                const existingDestination = await fs.readFile(newPath, 'utf-8');
+                const mergedLines = [];
+                const seen = new Set();
+                for (const line of [...existingDestination.split(/\r?\n/), ...newContent.split(/\r?\n/)]) {
+                    const trimmed = line.trim();
+                    if (!trimmed || seen.has(trimmed)) continue;
+                    seen.add(trimmed);
+                    mergedLines.push(trimmed);
+                }
+                await fs.writeFile(newPath, mergedLines.join('\n'), 'utf-8');
+                await fs.unlink(oldPath);
+                mergedSources.push({ oldPath, originalContent });
+            } catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+                await fs.rename(oldPath, newPath);
+                moved.push({ oldPath, newPath });
+
+                if (newContent !== originalContent) {
+                    await fs.writeFile(newPath, newContent, 'utf-8');
+                    rewritten.push({ oldPath, newPath, originalContent });
+                }
             }
         }
 
@@ -671,6 +685,21 @@ ipcMain.handle('app:editPlaylistFiles', async (event, { rootDir, operations }) =
         }
         return { success: true };
     } catch (error) {
+        for (const record of [...mergedSources].reverse()) {
+            try {
+                await fs.mkdir(path.dirname(record.oldPath), { recursive: true });
+                await fs.writeFile(record.oldPath, record.originalContent, 'utf-8');
+            } catch (rollbackError) {
+                console.error('【エラー】統合元プレイリストのロールバックに失敗:', rollbackError);
+            }
+        }
+        for (const [, backup] of [...destinationBackups].reverse()) {
+            try {
+                await fs.writeFile(backup.path, backup.content, 'utf-8');
+            } catch (rollbackError) {
+                console.error('【エラー】統合先プレイリストのロールバックに失敗:', rollbackError);
+            }
+        }
         for (const record of [...rewritten].reverse()) {
             try {
                 await fs.writeFile(record.newPath, record.originalContent, 'utf-8');
@@ -2053,6 +2082,24 @@ ipcMain.handle('app:writePlaylistEntries', async (event, payload) => {
             .filter(line => line.length > 0);
 
         await fs.mkdir(path.dirname(resolvedTarget), { recursive: true });
+        if (payload?.merge === true) {
+            let existingLines = [];
+            try {
+                const existing = await fs.readFile(resolvedTarget, 'utf-8');
+                existingLines = existing.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            } catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+            }
+            const mergedLines = [];
+            const seen = new Set();
+            for (const line of [...existingLines, ...normalizedLines]) {
+                if (seen.has(line)) continue;
+                seen.add(line);
+                mergedLines.push(line);
+            }
+            await fs.writeFile(resolvedTarget, mergedLines.join('\n'), 'utf-8');
+            return { success: true, filePath: resolvedTarget, count: mergedLines.length };
+        }
         await fs.writeFile(resolvedTarget, normalizedLines.join('\n'), 'utf-8');
 
         return { success: true, filePath: resolvedTarget, count: normalizedLines.length };
