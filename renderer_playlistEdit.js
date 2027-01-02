@@ -2,7 +2,7 @@
 // copyright = 'Copyright © 2026- @x-builder, Japan';
 // email     = 'x-builder@gmail.com';
 // appName   = 'xSearch -プレイリスト検索-';
-// version   = 'Ver3.20.0';
+// version   = 'Ver3.23.0';
 // ---------------------------------------------------------------------
 function normalizeWindowsDisplayPath(value) {
     return String(value || '').replace(/[\/]+/g, '\\').replace(/^[\\]+|[\\]+$/g, '');
@@ -953,6 +953,7 @@ function openPlaylistEditDialog() {
             }
 
             clearValidationError('selection');
+            activeTitleRow.contentChanged = true;
             activeTitleRow.changeManuallySet = true;
             if (isEmpty) {
                 activeTitleRow.changeChecked = false;
@@ -1049,6 +1050,7 @@ function openPlaylistEditDialog() {
             episodeCount: initialEpisodeCount,
             changeChecked: false,
             changeManuallySet: false,
+            contentChanged: false,
             deleteChecked: false,
             target: {
                 kana: getOptionalPlaylistEditValue(current.titleKana),
@@ -1284,6 +1286,7 @@ function openPlaylistEditDialog() {
                 row.episodeCount = row.initialEpisodeCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
+                row.contentChanged = false;
                 row.deleteChecked = false;
                 changeCheckbox.checked = false;
                 deleteCheckbox.checked = false;
@@ -1326,6 +1329,7 @@ function openPlaylistEditDialog() {
                 row.episodeCount = row.initialEpisodeCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
+                row.contentChanged = false;
                 row.deleteChecked = false;
                 const titleRow = titleRowsBody.querySelector(`tr[data-index="${index}"]`);
                 const changeCheckbox = titleRow?.querySelector('input[data-operation="change"]');
@@ -1470,9 +1474,13 @@ function openPlaylistEditDialog() {
             if (validateInput(input)) return;
         }
 
-        const changeRows = titleRows.filter(row => row.changeChecked);
+        const changeRows = titleRows.filter(row =>
+            !row.deleteChecked && (row.changeChecked || row.contentChanged)
+        );
         const deleteRows = titleRows.filter(row => row.deleteChecked);
-        const selectedRows = titleRows.filter(row => row.changeChecked || row.deleteChecked);
+        const selectedRows = titleRows.filter(row =>
+            row.changeChecked || row.contentChanged || row.deleteChecked
+        );
         for (const row of selectedRows) {
             const titleFields = [
                 ['playlist-edit-title-kana', row.target.kana],
@@ -1712,6 +1720,7 @@ function openPlaylistEditDialog() {
                 if (row.item) row.item.episodeCount = confirmedCount;
                 row.changeChecked = false;
                 row.changeManuallySet = false;
+                row.contentChanged = false;
                 row.deleteChecked = false;
 
                 if (writtenPaths.has(previousKey) || writtenPaths.has(newKey)) {
